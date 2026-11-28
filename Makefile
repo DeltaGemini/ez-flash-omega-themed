@@ -20,7 +20,7 @@ include $(DEVKITARM)/gba_rules
 # the makefile is found
 #
 #---------------------------------------------------------------------------------
-TARGET		:= $(notdir $(CURDIR))
+TARGET		:= ezkernel
 BUILD		:= build
 SOURCES		:= source source/ff15
 INCLUDES	:= include source/ff15
@@ -35,7 +35,7 @@ ARCH	:=	-mthumb -mthumb-interwork
 CFLAGS	:=	-g -Wall -Os\
 		-mcpu=arm7tdmi -mtune=arm7tdmi\
  		-fomit-frame-pointer\
-		-ffast-math \
+		-ffast-math -fpermissive \
 		$(ARCH)
 
 CFLAGS	+=	$(INCLUDE)
