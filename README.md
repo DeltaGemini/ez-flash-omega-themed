@@ -9,7 +9,7 @@ Definitive Edition, which uses a different kernel.
 
 ## Status
 
-- Builds on Linux from the K1.10 source, with no changes to how it works yet.
+- Starship Panels artwork and colours on every screen; menus and features are K1.10's, unchanged.
 - Not yet tried on the cart.
 
 ## Building
@@ -24,6 +24,26 @@ This leaves `ezkernel.bin` in this folder. `./build.sh clean` removes the cached
 
 The script builds in `~/.cache/starship-kernel-build` because devkitARM's Makefile can't cope with
 the space in this project's path ("EZ Flash").
+
+## Artwork
+
+The screens are drawn by code, not by hand, so the look can be tuned and redrawn:
+
+```bash
+python3 tools/make_art.py   # draws art/*.png from the palette and the Antonio font
+python3 tools/preview.py    # mocks up the screens with sample lists: preview/sheet.png
+./build.sh                  # converts art/*.png to source/images/*.h and builds
+```
+
+- `source/theme.h` holds the colours the kernel draws text, selection bars and buttons in. They
+  match RetroManager's Starship Panels palette, as does `make_art.py`: change both together.
+- Each picture's size is fixed by where the kernel draws it; `tools/png2h.py` refuses a PNG of the
+  wrong size. `make_art.py`'s opening comment lists where the kernel draws text over each one.
+- List icons use magenta (`#ff00ff`) as their see-through colour. Draw icons with hard edges, so
+  no in-between colours appear around them.
+- Any PNG in `art/` can also be replaced with a hand-drawn one of the same size.
+
+Requires Pillow (`python-pillow`).
 
 ## Installing on the cart
 
@@ -41,7 +61,9 @@ been tested yet.
 | --- | --- |
 | `source/ezkernel.c` | Main menu loop, file browser, starting games |
 | `source/draw.c` | Drawing: `DrawPic`, text, colours |
-| `source/images/*.h` | Screen artwork as raw 15-bit (RGB555) arrays: 240×160 screens, `MENU` is 128×110 |
+| `source/images/*.h` | Screen artwork as raw 15-bit (RGB555) arrays, generated from `art/*.png` |
+| `source/theme.h` | The Starship Panels colours |
+| `art/`, `tools/` | Artwork PNGs, the Antonio font, and the scripts that draw, preview and convert them |
 | `source/setwindow.c` | Settings screen |
 | `source/lang.c` | English and Chinese text |
 | `source/goomba.h`, `jagoombacolor.h`, `pocketnes.h` | Built-in GB/GBC and NES emulators, as binary blobs |
@@ -55,6 +77,7 @@ See [CHANGES.md](CHANGES.md).
 
 - The EZ-Flash Omega kernel is © EZ-Flash and published under the Apache License 2.0
   ([LICENSE](LICENSE)). This fork is under the same licence.
+- Antonio font © The Antonio Project Authors, under the SIL Open Font License ([art/fonts/Antonio-OFL.txt](art/fonts/Antonio-OFL.txt)).
 - FatFs by ChaN ([source/ff15](source/ff15)), under its own licence.
 - The built-in emulators (Goomba, Jagoomba Color, PocketNES) belong to their authors and are included
   as the official kernel includes them.

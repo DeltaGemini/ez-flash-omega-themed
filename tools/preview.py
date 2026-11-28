@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Mock up the kernel's screens from art/*.png, for checking the look without a cart.
+
+Draws sample lists, the selection bar, the popup menu and so on where the kernel draws
+them, with the kernel's own 6x12 font (source/asc126.h) and the colours in source/theme.h.
+Writes preview/*.png at 1x and preview/sheet.png (all screens at 2x).
+
+It is an approximation of what the kernel draws, not an emulator.
+Usage: tools/preview.py
+"""
+import re
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+ART = ROOT / "art"
+OUT = ROOT / "preview"
+
+
+def theme():
+    t = (ROOT / "source" / "theme.h").read_text()
+    cols = {}
+    for name, r, g, b in re.findall(r"#define\s+(\w+)\s+RGB\(\s*(\d+),\s*(\d+),\s*(\d+)\)", t):
+        cols[name] = tuple((int(v) * 255 + 15) // 31 for v in (r, g, b))
+    return cols
+
+
+C = theme()
+TEXT, SEL_BG, SEL_TEXT = C["SP_PEACH"], C["SP_ORANGE"], C["SP_BLACK"]
+NOR_BG, MENU_BTN, KEY = C["SP_LILAC"], C["SP_DEEP"], C["ICON_KEY"]
+
+_t = (ROOT / "source" / "asc126.h").read_text(encoding="latin-1")
+FONT = bytes(int(x, 16) for x in re.findall(r"0x([0-9A-Fa-f]{2})", _t[_t.index("{"):]))
+
+
+def text(im, s, x, y, col):
+    px = im.load()
+    for ch in s:
+        o = ord(ch) * 12
+        for row in range(12):
+            bits = FONT[o + row]
+            for bit in range(8):
+                if bits & (0x80 >> bit):
+                    xx, yy = x + bit, y + row
+                    if 0 <= xx < im.width and 0 <= yy < im.height:
+                        px[xx, yy] = col
+        x += 6
+
+
+def rect(im, x, y, w, h, col):
+    im.paste(col, (x, y, x + w, y + h))
+
+
+def icon(im, pic, idx, x, y):
+    src = Image.open(ART / f"{pic}.png").convert("RGB").crop((0, idx * 14, 16, idx * 14 + 14))
+    px, sp = im.load(), src.load()
+    for yy in range(14):
+        for xx in range(16):
+            # compare after the 5-bit rounding the kernel sees
+            c = sp[xx, yy]
+            if tuple(v >> 3 for v in c) != tuple(v >> 3 for v in KEY):
+                px[x + xx, y + yy] = c
+
+
+def art(name):
+    return Image.open(ART / f"{name}.png").convert("RGB")
+
+
+SD_ROWS = [("dir", "Hacks", "DIR"), ("dir", "Homebrew", "DIR"), ("gba", "Advance Wars.gba", "8M"),
+           ("gba", "Golden Sun.gba", "8M"), ("gb", "Links Awakening DX.gbc", "1M"),
+           ("gba", "Metroid Fusion.gba", "8M"), ("nes", "Super Mario Bros 3.nes", "384K"),
+           ("gba", "Minish Cap.gba", "16M"), ("other", "readme.txt", "2K"), ("gba", "Tactics Ogre.gba", "16M")]
+
+
+def list_screen(bg, rows, select, sel_bg, count, nor=False):
+    im = art(bg)
+    text(im, count, 185, 3, TEXT)
+    for i, (kind, name, size) in enumerate(rows):
+        y = 20 + i * 14
+        if i == select:
+            rect(im, 17, y, 240 - 17, 13, sel_bg)
+        if nor:
+            icon(im, "nor_icon", 0, 0, y)
+        elif kind == "dir":
+            icon(im, "icons", 0, 0, y)
+        elif kind == "gba":
+            icon(im, "icons", 1, 0, y)
+        elif kind == "other":
+            icon(im, "icons", 2, 0, y)
+        else:
+            icon(im, "icon_GB" if kind == "gb" else "icon_FC", 0, 0, y)
+        col = SEL_TEXT if i == select else TEXT
+        text(im, name[:32], 17, y, col)
+        text(im, size, 221 if size == "DIR" else 208, y, col)
+    return im
+
+
+def with_menu(im):
+    im.paste(art("MENU"), (56, 25))
+    items = ["Clean boot", "Boot with addon", "Save type", "Write to NOR", "Cheats"]
+    for i, s in enumerate(items):
+        text(im, s, 60, 30 + i * 14, C["SP_ORANGE"] if i == 0 else TEXT)
+    rect(im, 60, 117, 55, 14, MENU_BTN)
+    rect(im, 125, 117, 55, 14, MENU_BTN)
+    text(im, "  OK", 60, 118, TEXT)
+    text(im, "CANCEL", 125, 118, TEXT)
+    return im
+
+
+def main():
+    OUT.mkdir(exist_ok=True)
+    shots = {}
+    shots["splash"] = art("splash")
+    shots["sd"] = list_screen("SD", SD_ROWS, 3, SEL_BG, "[004/124]")
+    nor_rows = [("nor", n, s) for n, s in [("Golden Sun.gba", "8M"), ("Advance Wars.gba", "8M"),
+                                            ("Metroid Fusion.gba", "8M")]]
+    shots["nor"] = list_screen("NOR", nor_rows, 1, NOR_BG, "[002/003]", nor=True)
+    shots["menu"] = with_menu(list_screen("SD", SD_ROWS, 3, SEL_BG, "[004/124]"))
+    th = list_screen("SD", SD_ROWS[:4] + [(k, n[:17], "") for k, n, _ in SD_ROWS[4:]], 5, SEL_BG, "[006/124]")
+    th.paste(art("NOTFOUND"), (120, 80))
+    shots["thumbnail"] = th
+    rec = art("RECENTLY")
+    t = "Recently played"
+    text(rec, t, (240 - len(t) * 6) // 2, 4, TEXT)
+    for i, (k, n, s) in enumerate(SD_ROWS[2:8]):
+        if i == 0:
+            rect(rec, 0, 20, 240, 13, SEL_BG)
+        text(rec, n, 1, 20 + i * 14, SEL_TEXT if i == 0 else TEXT)
+    shots["recently"] = rec
+    help_ = art("HELP")
+    for i, (k, v) in enumerate([("START  :", "Recently played"), ("SELECT :", "Settings"),
+                                ("L + A  :", "Delete file"), ("L+START:", "Thumbnails")]):
+        text(help_, k, 3, 20 + i * 15, C["SP_ORANGE"])
+        text(help_, v, 52, 20 + i * 15, TEXT)
+    shots["help"] = help_
+    for n, im in shots.items():
+        im.save(OUT / f"{n}.png")
+    cols, s = 2, 2
+    sheet = Image.new("RGB", (cols * (W := 240 * s) + 8 * (cols - 1), 4 * 160 * s + 8 * 3), (40, 40, 40))
+    for i, im in enumerate(shots.values()):
+        sheet.paste(im.resize((240 * s, 160 * s), Image.NEAREST),
+                    ((i % cols) * (W + 8), (i // cols) * (160 * s + 8)))
+    sheet.save(OUT / "sheet.png")
+    print(f"preview: {len(shots)} screens -> {OUT}")
+
+
+if __name__ == "__main__":
+    main()

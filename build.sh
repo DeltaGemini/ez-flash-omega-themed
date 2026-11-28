@@ -31,6 +31,9 @@ fi
 
 [[ -f "$LIBGBA/lib/libgba.a" ]] || { echo "libgba not found in $LIBGBA (install devkitPro's gba-dev)" >&2; exit 1; }
 
+# Artwork: art/*.png -> source/images/*.h (the headers are committed too, so make alone still builds)
+python3 -I "$here/tools/png2h.py"
+
 mkdir -p "$work"
 # Keep the cached build/ folder so make only rebuilds what changed.
 rsync -a --delete --exclude .git --exclude build --exclude '*.bin' --exclude '*.gba' --exclude '*.elf' \
