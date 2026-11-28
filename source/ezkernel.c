@@ -33,7 +33,9 @@
 #include "images/nor_icon.h"
 #include "images/icon_FC.h"
 #include "images/icon_GB.h"
-#include "images/NOTFOUND.h"
+#include "images/COVERPANEL.h"
+#include "images/NOCOVER.h"
+#include "images/COVERDIR.h"
 
 #include "images/Chinese_manual.h"
 #include "images/English_manual.h"
@@ -69,7 +71,8 @@ u32 gl_norOffset;
 u16 gl_select_lang;
 u16 gl_engine_sel;
 
-u16 gl_show_Thumbnail;
+u16 gl_show_Thumbnail;   // "Covers" on: narrow SD list with the cover panel (SELECT toggles)
+
 u16 gl_ingame_RTC_open_status;
 
 
@@ -201,12 +204,7 @@ void Show_ICON_filename(u32 show_offset,u32 file_select,u32 haveThumbnail)
 	{
 		if(haveThumbnail)
 		{
-			if(line>3){
-				char_num = 17;
-			}
-			else{
-				char_num = 32;
-			}
+			char_num = COVER_LIST_CHARS;
 		}
 		else{
 			char_num = 32;
@@ -214,7 +212,7 @@ void Show_ICON_filename(u32 show_offset,u32 file_select,u32 haveThumbnail)
 		
 		if(line== file_select)
 		{			
-			Clear(17,20 + file_select*14,(char_num == 17)?(17*6+1):(240-17),13,gl_color_selectBG_sd,1);
+			Clear(17,20 + file_select*14,(char_num == COVER_LIST_CHARS)?COVER_LIST_W:(240-17),13,gl_color_selectBG_sd,1);
 		}
 
 		DrawPic((u16*)(gImage_icons+0*16*14*2),
@@ -228,7 +226,7 @@ void Show_ICON_filename(u32 show_offset,u32 file_select,u32 haveThumbnail)
 
 		DrawHZText12(pFolder[show_offset+line].filename, char_num, 1+16, y_offset + line*14, ROW_COLOR(line,file_select),1);
 					
-		if((haveThumbnail==1)&&(line>3))
+		if(haveThumbnail==1)
 		{}
 		else
 		{
@@ -249,12 +247,7 @@ void Show_ICON_filename(u32 show_offset,u32 file_select,u32 haveThumbnail)
 	{
 		if(haveThumbnail)
 		{
-			if(line>3){
-				char_num = 17;
-			}
-			else{
-				char_num = 32;
-			}
+			char_num = COVER_LIST_CHARS;
 		}
 		else{
 			char_num = 32;
@@ -262,7 +255,7 @@ void Show_ICON_filename(u32 show_offset,u32 file_select,u32 haveThumbnail)
 		
 		if(line== file_select)
 		{
-			Clear(17,20 + file_select*14,(char_num == 17)?(17*6+1):(240-17),13,gl_color_selectBG_sd,1);
+			Clear(17,20 + file_select*14,(char_num == COVER_LIST_CHARS)?COVER_LIST_W:(240-17),13,gl_color_selectBG_sd,1);
 		}
 
 		u32 showy = y_offset +(line)*14;
@@ -299,7 +292,7 @@ void Show_ICON_filename(u32 show_offset,u32 file_select,u32 haveThumbnail)
 			1);
 
 		DrawHZText12(pFilename_buffer[offset+line-need_show_folder].filename, char_num, 1+16, showy, ROW_COLOR(line,file_select),1);
-		if((haveThumbnail==1)&&(line>3))
+		if(haveThumbnail==1)
 		{}
 		else
 		{		
@@ -349,65 +342,10 @@ void IWRAM_CODE Refresh_filename(u32 show_offset,u32 file_select,u32 updown,u32 
 
 	if(haveThumbnail)
 	{
-		switch(file_select)
-		{
-			case 0:
-			case 1:
-			case 2:
-				char_num1 = 32;
-				char_num2 = 32;
-				clean_len1 = 240-17;
-				clean_len2 = 240-17;
-				break;
-			case 3:
-				if(updown ==3){
-					char_num1 = 32;
-					char_num2 = 17;
-					clean_len1 = 240-17;
-					clean_len2 = 17*6+1;
-				}
-				else{
-					char_num1 = 32;
-					char_num2 = 32;
-					clean_len1 = 240-17;
-					clean_len2 = 240-17;
-				}
-				break;	
-			case 4:
-				if(updown ==2){
-					char_num1 = 32;
-					char_num2 = 17;
-					clean_len1 = 240-17;
-					clean_len2 = 17*6+1;
-				}
-				else{
-					char_num1 = 17;
-					char_num2 = 17;
-					clean_len1 = 17*6+1;
-					clean_len2 = 17*6+1;
-				}	
-				break;
-			case 5:
-				if(updown ==2){
-					char_num1 = 17;
-					char_num2 = 17;
-					clean_len1 = 240-17;
-					clean_len2 = 17*6+1;
-				}
-				else{
-					char_num1 = 17;
-					char_num2 = 17;
-					clean_len1 = 17*6+1;
-					clean_len2 = 17*6+1;
-				}	
-				break;
-			default:
-				char_num1 = 17;
-				char_num2 = 17;
-				clean_len1 = 17*6+1;
-				clean_len2 = 17*6+1;	
-				break;
-		}
+		char_num1 = COVER_LIST_CHARS;
+		char_num2 = COVER_LIST_CHARS;
+		clean_len1 = COVER_LIST_W;
+		clean_len2 = COVER_LIST_W;
 	}
 	else{
 		char_num1 = 32;
@@ -621,12 +559,7 @@ void Filename_loop(u32 shift,u32 show_offset,u32 file_select,u32 haveThumbnail)
 
 		if(haveThumbnail)
 		{
-			if(file_select>3){
-				char_num = 17;
-			}
-			else{
-				char_num = 33;
-			}
+			char_num = COVER_LIST_CHARS;
 		}
 		else{
 			char_num = 33;
@@ -670,7 +603,7 @@ void Filename_loop(u32 shift,u32 show_offset,u32 file_select,u32 haveThumbnail)
 					dwName = 0;
 					
 				Clear(17,20 + file_select*14,(char_num)*6,13,gl_color_selectBG_sd,1);	
-				DrawHZText12(msg, char_num-1, 1+16, y_offset + file_select*14, gl_color_text,1);
+				DrawHZText12(msg, char_num-1, 1+16, y_offset + file_select*14, gl_color_list_sel_text,1);
 			}	
 		}
 	}		
@@ -1259,9 +1192,9 @@ void CheckSwitch(void)
 	}
 	
 	gl_show_Thumbnail = Read_SET_info(12);
-	if( (gl_show_Thumbnail != 0x0) && (gl_show_Thumbnail != 0x1))
+	if( (gl_show_Thumbnail != 0x0) && (gl_show_Thumbnail != 0x1))  // never saved: covers on
 	{
-		gl_show_Thumbnail = 0x0;
+		gl_show_Thumbnail = 0x1;
 	}
 	
 	gl_ingame_RTC_open_status = Read_SET_info(13);
@@ -1451,31 +1384,146 @@ void Sort_file(game_total_SD)
 	}	
 }	
 //---------------------------------------------------------------------------------
-u32 Load_Thumbnail(TCHAR *pfilename_pic)
+// Covers (Starship Panels). With "Covers" on, the SD list is narrow and the selected
+// item's cover shows in a panel on the right. tools/make_covers.py makes the covers:
+// for ROM "<folder>/<name>.<ext>", "<folder>/media/omega/<name>.cov" holds "RMCV",
+// width and height (u16 each, 100x100), then the pixels (15-bit, row by row).
+#define COVER_X    137
+#define COVER_Y    35
+#define COVER_W    100
+#define COVER_H    100
+#define COVER_FILE (8 + COVER_W*COVER_H*2)
+#define COVER_BUF  ((u8*)pReadCache + 0x14000)   // clear of Vcache (0-0x12BFF)
+
+static u32 Load_cover(TCHAR *romname)
 {
-  u32 rett;
-  u32 res;
-  TCHAR picpath[30];
-	
-	res = f_open(&gfile, pfilename_pic, FA_READ);
-	if(res == FR_OK)
-	{
-		f_lseek(&gfile, 0xAC);
-		f_read(&gfile, GAMECODE, 4, (UINT *)&rett);
-		f_close(&gfile);
-					
-		memset(picpath,00,30);
-		sprintf(picpath,"/IMGS/%c/%c/%c%c%c%c.bmp",GAMECODE[0],GAMECODE[1],GAMECODE[0],GAMECODE[1],GAMECODE[2],GAMECODE[3]);						
-		res = f_open(&gfile,picpath, FA_READ);
-		if(res == FR_OK)
-		{
-			f_read(&gfile, pReadCache+0x10000, 0x4B38, &rett);			
-			f_close(&gfile);	
-			return 1;												
-		}		
-				
-	}			
-	return 0;	
+	static TCHAR covpath[FF_MAX_LFN + 20];
+	UINT got;
+	FRESULT res;
+	u32 n = strlen(romname);
+	TCHAR *dot = strrchr(romname, '.');
+	if(dot) n = dot - romname;
+	if(n == 0 || n > FF_MAX_LFN) return 0;
+	memcpy(covpath, "media/omega/", 12);
+	memcpy(covpath + 12, romname, n);
+	strcpy(covpath + 12 + n, ".cov");
+	if(f_open(&gfile, covpath, FA_READ) != FR_OK) return 0;
+	res = f_read(&gfile, COVER_BUF, COVER_FILE, &got);
+	f_close(&gfile);
+	if(res != FR_OK || got != COVER_FILE) return 0;
+	if(memcmp(COVER_BUF, "RMCV", 4) != 0) return 0;
+	if(*(u16*)(COVER_BUF + 4) != COVER_W || *(u16*)(COVER_BUF + 6) != COVER_H) return 0;
+	return 1;
+}
+
+static const char *System_label(const char *name)
+{
+	const char *dot = strrchr(name, '.');
+	if(!dot) return "FILE";
+	if(!strcasecmp(dot, ".gba")) return "GBA";
+	if(!strcasecmp(dot, ".gbc")) return "GBC";
+	if(!strcasecmp(dot, ".gb"))  return "GB";
+	if(!strcasecmp(dot, ".nes")) return "NES";
+	return "FILE";
+}
+
+// Copy up to max bytes of src into dst without splitting a two-byte (GBK) character.
+static u32 Copy_text(char *dst, const char *src, u32 max)
+{
+	u32 i = 0;
+	while(src[i] && i < max) {
+		if((u8)src[i] >= 0x80) {
+			if(i + 1 >= max || !src[i + 1]) break;
+			dst[i] = src[i]; dst[i + 1] = src[i + 1]; i += 2;
+		}
+		else { dst[i] = src[i]; i++; }
+	}
+	dst[i] = 0;
+	return i;
+}
+
+// The title under the cover: the name without its extension and without "(...)" or
+// "[...]" tags, on up to two lines of 17 characters.
+static void Show_cover_title(const char *name)
+{
+	char title[128], line[20];
+	u32 n, len, cut, i;
+	Copy_text(title, name, sizeof(title) - 1);
+	char *dot = strrchr(title, '.');
+	if(dot && dot != title) *dot = 0;
+	for(i = 1; title[i]; i++) {
+		if(title[i - 1] == ' ' && (title[i] == '(' || title[i] == '[')) { title[i - 1] = 0; break; }
+	}
+	len = strlen(title);
+	cut = Copy_text(line, title, 17);
+	if(cut < len) {               // break the first line at a space if there is one
+		for(i = cut; i > 6; i--) {
+			if(title[i] == ' ') { cut = i; line[cut] = 0; break; }
+		}
+	}
+	DrawHZText12(line, 0, COVER_X, 136, gl_color_text, 1);
+	n = cut;
+	while(title[n] == ' ') n++;
+	if(title[n]) {
+		Copy_text(line, title + n, 17);
+		DrawHZText12(line, 0, COVER_X, 148, gl_color_text, 1);
+	}
+}
+
+// The panel's frame: the elbow is a picture (COVERPANEL, 112x41 at 128,20), the bar
+// below it is drawn here. Colours as tools/make_art.py draws them.
+static void Show_cover_frame(void)
+{
+	DrawPic((u16*)gImage_COVERPANEL, 128, 20, 112, 41, 0, 0, 1);
+	Clear(128,  63, 6, 48, SP_PERI, 1);
+	Clear(128, 113, 6, 12, SP_RED, 1);
+	Clear(128, 127, 6, 160 - 127, SP_PEACH, 1);
+}
+
+// No cover / a folder: a small picture (80x50) in the middle of the cleared cover area.
+static void Show_cover_placeholder(u16 *pic)
+{
+	Clear(COVER_X, COVER_Y, COVER_W, COVER_H, SP_BLACK, 1);
+	DrawPic(pic, COVER_X + (COVER_W - 80) / 2, COVER_Y + (COVER_H - 50) / 2, 80, 50, 0, 0, 1);
+}
+
+void Show_cover_panel(u32 show_offset, u32 file_select)
+{
+	u32 idx = show_offset + file_select;
+	u32 found = 0;
+	char size[20];
+	char *p = size;
+	const char *name;
+	const char *label;
+	u16 *pic;
+
+		Show_cover_frame();
+	ClearWithBG((u16*)gImage_SD, COVER_X, 135, 240 - COVER_X, 25, 1);  // the title
+	if(folder_total + game_total_SD == 0) {
+		Show_cover_placeholder((u16*)gImage_NOCOVER);
+		return;
+	}
+	size[0] = 0;
+	if(idx < folder_total) {
+		name = pFolder[idx].filename;
+		label = "FOLDER";
+		pic = 0;
+	}
+	else {
+		name = pFilename_buffer[idx - folder_total].filename;
+		label = System_label(name);
+		Get_file_size(idx - folder_total, size);
+		found = Load_cover((TCHAR*)name);
+		pic = found ? (u16*)(COVER_BUF + 8) : 0;
+	}
+	DrawHZText12((char*)label, 0, 140, 21, gl_color_list_sel_text, 1);
+	while(*p == ' ') p++;
+	if(*p) DrawHZText12(p, 0, 236 - strlen(p) * 6, 21, gl_color_list_sel_text, 1);
+	if(pic)
+		DrawPic(pic, COVER_X, COVER_Y, COVER_W, COVER_H, 0, 0, 1);
+	else
+		Show_cover_placeholder((u16*)(idx < folder_total ? gImage_COVERDIR : gImage_NOCOVER));
+	Show_cover_title(name);
 }
 //---------------------------------------------------------------------------------
 //Delete file
@@ -1730,46 +1778,15 @@ re_showfile:
 		{
 			VBlankIntrWait();
 			VBlankIntrWait();			
-			if((shift==0) || (gl_show_Thumbnail==0)){
-				short_filename = 0;				
-			}
+			// covers on: the SD list is narrow, so long names scroll at that width
+			short_filename = (gl_show_Thumbnail && (page_num==SD_list));
 			if(shift==0){
 				dwName =0;
-			}			
+			}
 			shift++;
-			
 			haveThumbnail = 0;
 			is_GBA = 0;
-			
-			if(updata && gl_show_Thumbnail)
-			{
-		  	u32 rett;
-		  	TCHAR picpath[30];
-	
-				TCHAR *pfilename_pic;
-				
-				if(page_num==SD_list){
-					pfilename_pic = pFilename_buffer[show_offset+file_select-folder_total].filename;
-				}
-				else{
-					pfilename_pic = pNorFS[show_offset+file_select].filename;
-				}
 
-				u32 strlengba = strlen(pfilename_pic) ;
-				if(!strcasecmp(&(pfilename_pic[strlengba-3]), "gba"))
-				{
-					is_GBA = 1;		
-					haveThumbnail = Load_Thumbnail(pfilename_pic);	
-					short_filename = 1;			
-				}
-				else{
-					if((is_GBA_old==1) && (is_GBA==0)){
-						updata = 1;
-					}
-				}	
-				
-				is_GBA_old = is_GBA;
-			}
 	    if(updata==1){//reshow all
 	    	if(page_num==SD_list)
 	    	{
@@ -1777,7 +1794,7 @@ re_showfile:
 	    		ClearWithBG((u16*)gImage_SD,0, 0, 90, 20, 1);  //  		
 	    		ClearWithBG((u16*)gImage_SD,185+6, 3, 6*3, 16, 1);//Show_game_num
 	    		ClearWithBG((u16*)gImage_SD,0, 20, 240, 160-20, 1);
-	    		Show_ICON_filename(show_offset,file_select,gl_show_Thumbnail&&is_GBA);
+	    		Show_ICON_filename(show_offset,file_select,gl_show_Thumbnail);
 	    		    		
 	    	}
 	    	else if(page_num==SET_win)//set windows
@@ -1820,20 +1837,15 @@ re_showfile:
 	    	}
 	    	else
 	    	{
-	    		Refresh_filename(show_offset,file_select,updata,gl_show_Thumbnail&&is_GBA);
+	    		Refresh_filename(show_offset,file_select,updata,gl_show_Thumbnail);
 	    		ClearWithBG((u16*)gImage_SD,185, 0, 30, 18, 1);
 	    	}
 	    	Show_game_num(file_select+show_offset+1,page_num );
 	  	}
 	  	
-	  	if( updata && gl_show_Thumbnail && is_GBA && (page_num==SD_list) )
+	  	if( updata && gl_show_Thumbnail && (page_num==SD_list) )
 			{
-	  		if(haveThumbnail){				
-	  			DrawPic((u16*)(pReadCache+0x10036), 120, 80, 120, 80, 0, 0, 1);//show game pic				
-				}
-				else{
-					DrawPic((u16*)(gImage_NOTFOUND), 120, 80, 120, 80, 0, 0, 1);//show game pic	
-				}
+				Show_cover_panel(show_offset, file_select);
 			}
 			if(continue_MENU) break;
 			if(page_num==SD_list){

@@ -4,3 +4,4 @@ ezkernel.elf
 ezkernel.gba
 copy.bat
 preview/
+__pycache__/

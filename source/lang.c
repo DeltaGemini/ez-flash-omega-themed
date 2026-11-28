@@ -220,7 +220,7 @@ const char en_use_engine[]="FAST PATCH ENGINE";
 const char en_recently_play[]="RECENT PLAYED";
 
 const char en_START_help[]="Open recently played list";
-const char en_SELECT_help[]="Thumbnail toggle";
+const char en_SELECT_help[]="Covers on/off";
 const char en_L_A_help[]="Multiboot";
 const char en_LSTART_help[]="Delete file";
 const char en_online_manual[]="Online manual";

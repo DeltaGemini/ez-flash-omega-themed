@@ -6,8 +6,13 @@ them, with the kernel's own 6x12 font (source/asc126.h) and the colours in sourc
 Writes preview/*.png at 1x and preview/sheet.png (all screens at 2x).
 
 It is an approximation of what the kernel draws, not an emulator.
-Usage: tools/preview.py
+With covers on, the SD list is shown beside a cover panel. Pass .cov files (made by
+tools/make_covers.py) to see real covers there; without them the no-cover picture shows.
+
+Usage: tools/preview.py [cover.cov ...]
 """
+import struct
+import sys
 import re
 from pathlib import Path
 
@@ -108,6 +113,50 @@ def with_menu(im):
     return im
 
 
+def read_cov(path):
+    d = Path(path).read_bytes()
+    assert d[:4] == b"RMCV", f"{path}: not a cover file"
+    w, h = struct.unpack_from("<HH", d, 4)
+    im = Image.new("RGB", (w, h))
+    px = im.load()
+    for i in range(w * h):
+        v = struct.unpack_from("<H", d, 8 + i * 2)[0]
+        px[i % w, i // w] = tuple(((v >> s) & 31) * 255 // 31 for s in (0, 5, 10))
+    return im, Path(path).stem
+
+
+def covers_screen(rows, select, cover=None, title=None, label="GBA", size="8M", folder=False):
+    """What the kernel draws with covers on (Show_ICON_filename + Show_cover_panel)."""
+    im = art("SD")
+    text(im, "[%03d/124]" % (select + 1), 185, 3, TEXT)
+    for i, (kind, name, _) in enumerate(rows):
+        y = 20 + i * 14
+        if i == select:
+            rect(im, 17, y, 18 * 6 + 1, 13, SEL_BG)
+        icon(im, "icons", {"dir": 0, "gba": 1}.get(kind, 2), 0, y) if kind in ("dir", "gba", "other") \
+            else icon(im, "icon_GB" if kind == "gb" else "icon_FC", 0, y)
+        text(im, name[:18], 17, y, SEL_TEXT if i == select else TEXT)
+    # Show_cover_frame
+    im.paste(art("COVERPANEL"), (128, 20))
+    rect(im, 128, 63, 6, 48, C["SP_PERI"])
+    rect(im, 128, 113, 6, 12, C["SP_RED"])
+    rect(im, 128, 127, 6, 33, C["SP_PEACH"])
+    text(im, "FOLDER" if folder else label, 140, 21, SEL_TEXT)
+    if size and not folder:
+        text(im, size, 236 - len(size) * 6, 21, SEL_TEXT)
+    if cover is not None:
+        im.paste(cover, (137, 35))
+    else:
+        im.paste(art("COVERDIR" if folder else "NOCOVER"), (137 + 10, 35 + 25))
+    t = re.sub(r"\s*[\(\[].*$", "", title or rows[select][1].rsplit(".", 1)[0])
+    first = t[:17]
+    if len(t) > 17 and " " in first[6:]:
+        first = first[:first.rindex(" ")]
+    text(im, first, 137, 136, TEXT)
+    text(im, t[len(first):].strip()[:17], 137, 148, TEXT)
+    return im
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     shots = {}
@@ -117,9 +166,6 @@ def main():
                                             ("Metroid Fusion.gba", "8M")]]
     shots["nor"] = list_screen("NOR", nor_rows, 1, NOR_BG, "[002/003]", nor=True)
     shots["menu"] = with_menu(list_screen("SD", SD_ROWS, 3, SEL_BG, "[004/124]"))
-    th = list_screen("SD", SD_ROWS[:4] + [(k, n[:17], "") for k, n, _ in SD_ROWS[4:]], 5, SEL_BG, "[006/124]")
-    th.paste(art("NOTFOUND"), (120, 80))
-    shots["thumbnail"] = th
     rec = art("RECENTLY")
     t = "Recently played"
     text(rec, t, (240 - len(t) * 6) // 2, 4, TEXT)
@@ -134,10 +180,19 @@ def main():
         text(help_, k, 3, 20 + i * 15, C["SP_ORANGE"])
         text(help_, v, 52, 20 + i * 15, TEXT)
     shots["help"] = help_
+    covs = [read_cov(p) for p in sys.argv[1:]]
+    crow = [("gba", (c[1] if c else n), "8M") for c, n in
+            zip(covs + [None] * 10, [r[1] for r in SD_ROWS if r[0] == "gba"] * 3)][:10]
+    crow = [("dir", "Hacks", "DIR")] + crow[:9]
+    for k, (im_, name) in enumerate(covs[:3]):
+        shots[f"covers{k}"] = covers_screen(crow, k + 1, cover=im_, title=name)
+    shots["covers_none"] = covers_screen(crow, 4 if len(crow) > 4 else 1, title="Pokemon - Lazarus")
+    shots["covers_folder"] = covers_screen(crow, 0, folder=True)
     for n, im in shots.items():
         im.save(OUT / f"{n}.png")
     cols, s = 2, 2
-    sheet = Image.new("RGB", (cols * (W := 240 * s) + 8 * (cols - 1), 4 * 160 * s + 8 * 3), (40, 40, 40))
+    nrow = (len(shots) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * (W := 240 * s) + 8 * (cols - 1), nrow * (160 * s + 8) - 8), (40, 40, 40))
     for i, im in enumerate(shots.values()):
         sheet.paste(im.resize((240 * s, 160 * s), Image.NEAREST),
                     ((i % cols) * (W + 8), (i // cols) * (160 * s + 8)))

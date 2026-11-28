@@ -17,6 +17,10 @@
 // List icons are drawn with this colour as see-through (it was white, the old text colour).
 #define ICON_KEY     RGB(31, 0,31)
 
+// With covers on, the SD list keeps to the left of the cover panel (which starts at x128)
+#define COVER_LIST_CHARS 18
+#define COVER_LIST_W     (COVER_LIST_CHARS * 6 + 1)
+
 // A list row's text colour: black on the selection bar, peach elsewhere.
 #define ROW_COLOR(row, selected) ((row) == (selected) ? gl_color_list_sel_text : gl_color_text)
 

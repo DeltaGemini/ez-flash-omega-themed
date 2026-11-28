@@ -16,7 +16,8 @@ from PIL import Image
 SIZES = {
     "splash": (240, 160), "SD": (240, 160), "NOR": (240, 160), "SET": (240, 160),
     "HELP": (240, 160), "RECENTLY": (240, 160),
-    "MENU": (128, 110), "NOTFOUND": (120, 80),
+    "COVERPANEL": (112, 41),  # the cover panel's elbow, at (128,20) when covers are on
+    "MENU": (128, 110), "NOCOVER": (80, 50), "COVERDIR": (80, 50),
     "icons": (16, 42),  # three 16x14 icons stacked: folder, GBA file, other file
     "icon_GB": (16, 14), "icon_FC": (16, 14), "nor_icon": (16, 14),
 }

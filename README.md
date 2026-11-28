@@ -9,8 +9,10 @@ Definitive Edition, which uses a different kernel.
 
 ## Status
 
-- Starship Panels artwork and colours on every screen; menus and features are K1.10's, unchanged.
-- Not yet tried on the cart.
+- Starship Panels artwork and colours on every screen (tried on the cart).
+- **Covers:** the SD list sits beside a panel showing the selected game's box art, for GBA, GB,
+  GBC and NES. Not yet tried on the cart.
+- Everything else is K1.10's, unchanged.
 
 ## Building
 
@@ -44,6 +46,25 @@ python3 tools/preview.py    # mocks up the screens with sample lists: preview/sh
 - Any PNG in `art/` can also be replaced with a hand-drawn one of the same size.
 
 Requires Pillow (`python-pillow`).
+
+## Covers
+
+With covers on (the default; **SELECT** in the SD list turns them on and off), the list keeps to
+the left and the selected item's cover shows on the right, with its system and size on the panel
+and its name, without the "(USA, Europe)"-style tags, underneath.
+
+The kernel can't decode PNGs, so covers are converted ahead of time from the box art on the card:
+
+```bash
+python3 tools/make_covers.py /run/media/daryl/boot      # add --dry-run to see what it would do
+```
+
+For each ROM it looks in `media/box2d/`, then `media/box2dfront/`, next to the ROM and then in
+the folders above, and writes `<ROM's folder>/media/omega/<ROM name>.cov`: `RMCV`, width and
+height (100×100, u16), then 15-bit pixels. Run it again after adding games or art; covers already
+made are skipped. It lists the ROMs it found no art for.
+
+This replaces K1.10's thumbnails (120×80 `.bmp` files in `/IMGS`, GBA only, found by game code).
 
 ## Installing on the cart
 

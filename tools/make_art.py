@@ -10,7 +10,9 @@ Where the kernel draws on top of each picture (so the art keeps out of the way):
                          game count x185-239 y3-15; list rows from y20, 14px apart, full width
   RECENTLY               title centred at y4; rows from y20
   MENU (at 56,25)        items from x4 y5, 14px apart; two buttons at y92-106, x4-59 and x69-124
-  NOTFOUND (at 120,80)   nothing: it stands in for a missing game picture
+  COVERPANEL             covers on: SD rows stop at x125, the cover panel is on the right
+                         (see coverpanel())
+  NOCOVER, COVERDIR      80x50, centred in the cover area: no cover / a folder is selected
   splash                 shown at power-on; firmware-update messages can be written over it
 
 Usage: tools/make_art.py [art_dir]
@@ -134,15 +136,39 @@ def menu():
     return im
 
 
-def notfound():
-    w, h = 120, 80
+def coverpanel():
+    """The cover panel's elbow, drawn at (128,20) when covers are on (112x41).
+
+    The kernel writes the system and size in black on its top bar (y21-32 on screen,
+    x140-236), and draws the bar below it itself: periwinkle y63-110, red y113-124,
+    peach y127-159 (Show_cover_frame in ezkernel.c). The 100x100 cover goes at (137,35),
+    the title on two lines at y136 and y148.
+    """
+    im = Image.new("RGB", (112, 41), BLACK)
+    d = ImageDraw.Draw(im)
+    elbow(d, 0, 0, 111, 40, 6, 13, LILAC, "tl", outer=10, inner=4)
+    return im
+
+
+def nocover():
+    """No cover for this game: 80x50, centred in the cleared 100x100 cover area."""
+    w, h = 80, 50
     im = Image.new("RGB", (w, h), BLACK)
     d = ImageDraw.Draw(im)
-    elbow(d, 0, 0, w - 1, 30, 14, 9, LILAC, "tl", outer=12, inner=5)
-    d.rectangle((0, 33, 13, h - 1), fill=PERI)
-    label(d, (w - 4, 8), "IMAGE", 9)
-    label(d, (24, 46), "NO PICTURE", 17, fill=PEACH, anchor="ls")
-    label(d, (24, 60), "FOR THIS GAME", 11, fill=VIOLET, anchor="ls", weight=400)
+    pill(d, (8, 2, 71, 9), PERI)
+    label(d, (w // 2, 32), "NO COVER", 20, fill=PEACH, anchor="ms")
+    label(d, (w // 2, 46), "FOR THIS GAME", 11, fill=VIOLET, anchor="ms", weight=400)
+    return im
+
+
+def coverdir():
+    """A folder is selected: 80x50, centred in the cover area."""
+    w, h = 80, 50
+    im = Image.new("RGB", (w, h), BLACK)
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((10, 2, 38, 14), radius=5, fill=ORANGE)   # the tab
+    d.rounded_rectangle((10, 8, 69, 47), radius=7, fill=ORANGE)   # the folder
+    d.rectangle((18, 18, 61, 20), fill=BLACK)
     return im
 
 
@@ -218,7 +244,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     pics = {
         "SD": page(0), "NOR": page(1), "SET": page(2), "HELP": page(3),
-        "RECENTLY": recently(), "MENU": menu(), "NOTFOUND": notfound(), "splash": splash(),
+        "RECENTLY": recently(), "MENU": menu(), "splash": splash(),
+        "COVERPANEL": coverpanel(), "NOCOVER": nocover(), "COVERDIR": coverdir(),
         "icons": icons(), "icon_GB": icon_pill(PEACH, "GB"), "icon_FC": icon_pill(RED, "NES"),
         "nor_icon": icon_pill(PERI, "NOR"),
     }

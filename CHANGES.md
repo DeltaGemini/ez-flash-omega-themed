@@ -26,3 +26,17 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   `Chinese_manual.h`), generated from `art/*.png` by `tools/png2h.py`.
 - `art/` (artwork, Antonio font and its licence) and `tools/` (`make_art.py`, `png2h.py`,
   `preview.py`) added; `build.sh` runs `png2h.py` before building.
+
+## Covers
+
+- `source/ezkernel.c`: the thumbnail feature replaced by a cover panel. With the setting on
+  (`gl_show_Thumbnail`, still saved in the same place and toggled with SELECT), every SD list row
+  is `COVER_LIST_CHARS` (18) characters wide and sizes are hidden, and `Show_cover_panel` draws the
+  frame, the system and size, the 100x100 cover read from `media/omega/<name>.cov` (`Load_cover`),
+  or a no-cover / folder picture, and the title on two lines. Works for every file type, not just
+  GBA. `Load_Thumbnail` and `gImage_NOTFOUND` removed. Covers default to on when the setting has
+  never been saved. The long-name scroller draws in the selection text colour.
+- `source/theme.h`: `COVER_LIST_CHARS`, `COVER_LIST_W`.
+- `source/lang.c`: the SELECT help line reads "Covers on/off".
+- New pictures `COVERPANEL`, `NOCOVER`, `COVERDIR`; `NOTFOUND` removed.
+- `tools/make_covers.py` added; `tools/preview.py` shows the cover screen (and real `.cov` files).
