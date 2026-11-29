@@ -32,8 +32,10 @@ sees them, characters it can't hold as "?"):
     pixels as 15-bit GBA colour (x1b5g5r5), row by row; fitted keeping their shape, covers on
     black, logos on magenta.
 
-Writes only /media/omega/library.pak, and only when a ROM or art is newer than it, or ROMs
-were added or removed (or --force). --remove-old deletes picture files earlier versions wrote
+Writes only /media/omega/library.pak (and library.lst beside it: what it was made from), and
+only when that changed: ROMs added or removed, or art added, removed or replaced (or --force).
+Art is compared by name, size and date, not by "newer than the library": copied files often
+keep their old dates. --remove-old deletes picture files earlier versions wrote
 into media/omega/ folders (.cov, .cvs, .whl and per-folder pictures.pak), nothing else.
 
 Usage: tools/make_covers.py CARD_ROOT [--dry-run] [--force] [--remove-old]
@@ -240,7 +242,7 @@ def main():
         if p.is_file() and p.suffix.lower() in ROM_EXTS:
             roms.append(p)
 
-    pictures, newest = {}, 0.0
+    pictures = {}
     no_cover, no_logo, problems = [], [], []
     rows = []
     for label, exts, home in ROWS:
@@ -268,7 +270,6 @@ def main():
             if h not in pictures:
                 arts = [find_art(rom, subdirs) for subdirs, _, _ in KINDS]
                 pictures[h] = arts
-                newest = max([newest, rom.stat().st_mtime] + [x.stat().st_mtime for x in arts if x])
                 if arts[0] is None:
                     no_cover.append(rom.relative_to(root))
                 if arts[2] is None:
@@ -281,11 +282,22 @@ def main():
         sys.exit(f"{ngames} games, {len(pictures)} with art: the kernel holds {MAX_GAMES} and {MAX_PICTURES}")
 
     out = root / LIBRARY
-    manifest = out.with_suffix(".lst")        # the game list last written, to notice changes
-    listing = "\n".join(f"{label}\t{p}" for label, gs in rows for _, p, _ in gs)
-    current = out.exists() and manifest.exists() and manifest.read_text() == listing
+    manifest = out.with_suffix(".lst")        # what the library was made from, to notice changes
+
+    def art_note(h):
+        notes = []
+        for x in pictures.get(h, [None] * len(KINDS)):
+            if x is None:
+                notes.append("-")
+            else:
+                st = x.stat()
+                notes.append(f"{x.relative_to(root).as_posix()}:{st.st_size}:{int(st.st_mtime)}")
+        return "|".join(notes)
+
+    listing = "\n".join(f"{label}\t{p}\t{art_note(h)}" for label, gs in rows for h, p, _ in gs)
+    current = out.exists() and manifest.exists() and manifest.read_text(errors="replace") == listing
     made = False
-    if a.force or not current or out.stat().st_mtime < newest:
+    if a.force or not current:
         if not a.dry_run:
             out.parent.mkdir(parents=True, exist_ok=True)
             tmp = out.with_suffix(".tmp")

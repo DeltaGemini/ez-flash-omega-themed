@@ -120,3 +120,8 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   off the screen. Starting right of x=239 made the width negative, which as a u16 copied about
   128 KB of scratch memory into the screen per line: the garbled home screen on the SYSTEM row,
   where the third tile's outline starts at x=245.
+- Fix (`tools/make_covers.py`): the library is remade when art is added, removed or replaced,
+  judged by each art file's name, size and date (recorded in `library.lst`), not by being newer
+  than the library: copied art keeps its old date, so new covers were missed.
+- Fix (`Split_title`): titles break at the last space that fits (it only looked near the end of
+  the line, so "Final Fantasy" became "Final Fant / asy" on the no-cover tiles).

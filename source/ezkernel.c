@@ -1453,8 +1453,8 @@ void Clean_title(char *title, u32 max, const char *name)
 u32 Split_title(const char *title, char *line, u32 width)
 {
 	u32 i, cut = Copy_text(line, title, width);
-	if(cut < strlen(title)) {
-		for(i = cut; i > 6; i--) {
+	if(cut < strlen(title)) {     // break at the last space that fits, so words stay whole
+		for(i = cut; i > 0; i--) {
 			if(title[i] == ' ') { cut = i; line[cut] = 0; break; }
 		}
 	}
