@@ -75,3 +75,19 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   `bg` settings. `tools/make_art.py`: the legend style, the carousel's SD background and the
   `THUMBDIR`/`THUMBNONE` tiles. `tools/make_covers.py` also makes `.cvs` and `.whl` files.
   `tools/preview.py --carousel FOLDER` mocks up the carousel. Noto Serif Bold added to `art/fonts`.
+
+## Picture packs (speed)
+
+- Moving through the carousel was slow: each step opened files by name in a folder of
+  hundreds of long names, and FatFs compares every name. `tools/make_covers.py` now writes one
+  `media/omega/pictures.pak` per ROM folder (covers, small covers and logos, with an index sorted
+  by a hash of the ROM's name) instead of separate files; `--remove-old` deletes those.
+- `source/pictures.c` added: opens the current folder's pack once and keeps its index in
+  pReadCache (`RC_INDEX`), checked by checksum and read again if something wrote over it, so a
+  picture is a seek and a read. The cover panel and the carousel load from it (`Pictures_load`);
+  `Load_pic` removed.
+- The carousel's cover cache now lasts until the folder changes (every step past the first ten
+  is a full redraw, which used to empty it); each cached cover is checked by checksum.
+  `Pictures_forget` and `Carousel_forget` run when the folder is read again and after the theme
+  picker.
+- Carousel themes leave out the cover panel and its pictures (about 25 KB): Legend is 1.37 MB.

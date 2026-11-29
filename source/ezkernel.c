@@ -33,9 +33,11 @@
 #include "images/nor_icon.h"
 #include "images/icon_FC.h"
 #include "images/icon_GB.h"
+#if !THEME_CAROUSEL     // the cover panel's pictures: carousel themes don't show it
 #include "images/COVERPANEL.h"
 #include "images/NOCOVER.h"
 #include "images/COVERDIR.h"
+#endif
 
 #include "images/Chinese_manual.h"
 #include "images/English_manual.h"
@@ -1397,33 +1399,9 @@ void Sort_file(game_total_SD)
 #define COVER_FILE (8 + COVER_W*COVER_H*2)
 #define COVER_BUF  ((u8*)pReadCache + RC_COVER)   // see the layout in ezkernel.h
 
-// Read a picture file made by tools/make_covers.py: "media/omega/<ROM name><suffix>" in the
-// current folder, which must be w x h. 1 if buf now holds it (pixels from buf + 8).
-u32 Load_pic(const char *romname, const char *suffix, u8 *buf, u16 w, u16 h)
-{
-	static TCHAR picpath[FF_MAX_LFN + 20];
-	UINT got;
-	FRESULT res;
-	u32 size = 8 + (u32)w * h * 2;
-	u32 n = strlen(romname);
-	const char *dot = strrchr(romname, '.');
-	if(dot) n = dot - romname;
-	if(n == 0 || n > FF_MAX_LFN) return 0;
-	memcpy(picpath, "media/omega/", 12);
-	memcpy(picpath + 12, romname, n);
-	strcpy(picpath + 12 + n, suffix);
-	if(f_open(&gfile, picpath, FA_READ) != FR_OK) return 0;
-	res = f_read(&gfile, buf, size, &got);
-	f_close(&gfile);
-	if(res != FR_OK || got != size) return 0;
-	if(memcmp(buf, "RMCV", 4) != 0) return 0;
-	if(*(u16*)(buf + 4) != w || *(u16*)(buf + 6) != h) return 0;
-	return 1;
-}
-
 static u32 Load_cover(TCHAR *romname)
 {
-	return Load_pic((const char*)romname, ".cov", COVER_BUF, COVER_W, COVER_H);
+	return Pictures_load((const char*)romname, PIC_COVER, COVER_BUF, COVER_W, COVER_H);
 }
 
 const char *System_label(const char *name)
@@ -1494,6 +1472,18 @@ static void Show_cover_title(const char *name)
 	}
 }
 
+// Carousel themes: left/right step along the carousel, up/down jump a page.
+static u16 Swap_arrows(u16 k)
+{
+	u16 out = k & ~(KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT);
+	if(k & KEY_LEFT)  out |= KEY_UP;
+	if(k & KEY_RIGHT) out |= KEY_DOWN;
+	if(k & KEY_UP)    out |= KEY_LEFT;
+	if(k & KEY_DOWN)  out |= KEY_RIGHT;
+	return out;
+}
+
+#if !THEME_CAROUSEL
 // The panel's frame: the elbow is a picture (COVERPANEL, 112x41 at 128,20), the bar
 // below it is drawn here. Colours as tools/make_art.py draws them.
 static void Show_cover_frame(void)
@@ -1509,17 +1499,6 @@ static void Show_cover_placeholder(u16 *pic)
 {
 	Clear(COVER_X, COVER_Y, COVER_W, COVER_H, SP_BLACK, 1);
 	DrawPic(pic, COVER_X + (COVER_W - 80) / 2, COVER_Y + (COVER_H - 50) / 2, 80, 50, 0, 0, 1);
-}
-
-// Carousel themes: left/right step along the carousel, up/down jump a page.
-static u16 Swap_arrows(u16 k)
-{
-	u16 out = k & ~(KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT);
-	if(k & KEY_LEFT)  out |= KEY_UP;
-	if(k & KEY_RIGHT) out |= KEY_DOWN;
-	if(k & KEY_UP)    out |= KEY_LEFT;
-	if(k & KEY_DOWN)  out |= KEY_RIGHT;
-	return out;
 }
 
 void Show_cover_panel(u32 show_offset, u32 file_select)
@@ -1560,6 +1539,7 @@ void Show_cover_panel(u32 show_offset, u32 file_select)
 		Show_cover_placeholder((u16*)(idx < folder_total ? gImage_COVERDIR : gImage_NOCOVER));
 	Show_cover_title(name);
 }
+#endif
 //---------------------------------------------------------------------------------
 //Delete file
 void SD_list_L_START(show_offset,file_select,folder_total)
@@ -1729,6 +1709,8 @@ int main(void) {
 	}
 
 refind_file:
+	Pictures_forget();   // the folder (or its files) may have changed
+	Carousel_forget();
 	
 
 	if(page_num== SD_list)
@@ -1888,10 +1870,12 @@ re_showfile:
 	    	Show_game_num(file_select+show_offset+1,page_num );
 	  	}
 	  	
-	  	if( !THEME_CAROUSEL && updata && gl_show_Thumbnail && (page_num==SD_list) )
+#if !THEME_CAROUSEL
+	  	if( updata && gl_show_Thumbnail && (page_num==SD_list) )
 			{
 				Show_cover_panel(show_offset, file_select);
 			}
+#endif
 			if(continue_MENU) break;
 			if(page_num==SD_list){
 				if(game_folder_total && !THEME_CAROUSEL)
@@ -2040,6 +2024,8 @@ re_showfile:
 				if(key_L && (page_num==SD_list))   // L+SELECT: theme picker (themes.c)
 				{
 					Theme_picker();
+					Pictures_forget();   // the picker used pReadCache
+					Carousel_forget();
 					key_L = 0;
 					setRepeat(5,1);
 					DrawPic((u16*)gImage_SD, 0, 0, 240, 160, 0, 0, 1);

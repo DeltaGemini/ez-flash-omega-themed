@@ -64,18 +64,21 @@ The kernel can't decode PNGs, so covers are converted ahead of time from the box
 python3 tools/make_covers.py /run/media/daryl/boot      # add --dry-run to see what it would do
 ```
 
-For each ROM it looks next to the ROM, then in the folders above, and writes into
-`<ROM's folder>/media/omega/`:
+For each folder of ROMs it writes one file, `<folder>/media/omega/pictures.pak`, holding for
+every ROM whatever art it finds (next to the ROM, then in the folders above):
 
-| File | From | Size | Used by |
+| Picture | From | Size | Used by |
 | --- | --- | --- | --- |
-| `<ROM name>.cov` | `media/box2d/`, then `box2dfront/` | 100×100 | the cover panel |
-| `<ROM name>.cvs` | the same | 44×44 | a carousel's strip of covers |
-| `<ROM name>.whl` | `media/wheel/` | 160×60, magenta see-through | the middle of a carousel |
+| cover | `media/box2d/`, then `box2dfront/` | 100×100 | the cover panel |
+| small cover | the same | 44×44 | a carousel's strip of covers |
+| logo | `media/wheel/` | 160×60, magenta see-through | the middle of a carousel |
 
-Each is `RMCV`, width and height (u16), then 15-bit pixels. Run it again after adding games or
-art; files already made are skipped. It lists the ROMs it found no box art for. Folders named
-`media` are hidden from the GBA's browser.
+One file per folder because finding a file by name among hundreds of long names is slow on the
+GBA: the kernel opens the pack once per folder and keeps its index, so a picture is a seek and a
+read. The format is described at the top of `make_covers.py`. Run it again after adding games or
+art; packs that are up to date are skipped. It lists the ROMs it found no box art for.
+`--remove-old` deletes the separate `.cov`/`.cvs`/`.whl` files earlier versions wrote. Folders
+named `media` are hidden from the GBA's browser.
 
 This replaces K1.10's thumbnails (120×80 `.bmp` files in `/IMGS`, GBA only, found by game code).
 
@@ -108,7 +111,7 @@ cp themes/*.bin /run/media/daryl/boot/THEMES/
 ```
 
 To add one, add an entry to `tools/themes.py` (colour roles, styles and layouts are described
-at its top). A carousel theme needs the small covers and logos from `make_covers.py`.
+at its top). A carousel theme uses the small covers and logos in `make_covers.py`'s packs.
 
 ## Installing on the cart
 

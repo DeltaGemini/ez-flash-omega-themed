@@ -173,8 +173,9 @@ def covers_screen(rows, select, cover=None, title=None, label="GBA", size="8M", 
 
 
 def read_pic(path, key=None):
-    """A make_covers.py picture as RGBA; with key, that 15-bit value is see-through."""
-    d = Path(path).read_bytes()
+    """A make_covers.py picture (a file, or its bytes) as RGBA; with key, that 15-bit value
+    is see-through."""
+    d = path if isinstance(path, (bytes, bytearray)) else Path(path).read_bytes()
     w, h = struct.unpack_from("<HH", d, 4)
     im = Image.new("RGBA", (w, h))
     px = im.load()
@@ -195,12 +196,14 @@ def carousel_screen(folder, sel):
     """What carousel.c draws: logo or big name, system and size, the strip of covers."""
     import make_covers
     roms = sorted(p for p in folder.iterdir() if p.suffix.lower() in make_covers.ROM_EXTS)
-    media = folder / "media" / "omega"
+    pack = folder / "media" / "omega" / make_covers.PACK
+    pics = make_covers.read_pack(pack) if pack.exists() else {}
+    get = lambda rom, kind: (pics.get(make_covers.name_hash(rom.name)) or [None] * 3)[kind]
     im = art("SD")
     text(im, "[%03d/%03d]" % (sel + 1, len(roms)), 185, 3, TEXT)
     rom = roms[sel]
-    whl = media / f"{rom.stem}.whl"
-    if whl.exists():
+    whl = get(rom, 2)
+    if whl:
         logo = read_pic(whl, key=31 | (31 << 10))
         im.paste(logo, (40, 24), logo)
     else:
@@ -217,8 +220,8 @@ def carousel_screen(folder, sel):
         x = 98 + k * 46
         if k == 0:
             rect(im, x - 2, 109, 48, 48, C["SP_PRIMARY"])
-        cvs = media / f"{roms[i].stem}.cvs"
-        im.paste(read_pic(cvs).convert("RGB") if cvs.exists() else art("THUMBNONE"), (x, 111))
+        cvs = get(roms[i], 1)
+        im.paste(read_pic(cvs).convert("RGB") if cvs else art("THUMBNONE"), (x, 111))
     return im
 
 

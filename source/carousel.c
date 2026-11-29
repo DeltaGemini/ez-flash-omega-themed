@@ -3,8 +3,9 @@
 // The selected game's wheel logo (or its name, large) fills the middle of the screen, with
 // its system and size underneath; a strip of small covers runs along the bottom, the
 // selected one in the middle, framed. Left/right move along it (the main loop swaps them
-// with up/down for carousel themes). The pictures come from tools/make_covers.py:
-// media/omega/<ROM name>.whl (160x60, magenta see-through) and .cvs (44x44).
+// with up/down for carousel themes). The pictures come from the folder's picture pack
+// (pictures.c, made by tools/make_covers.py): a 160x60 logo, magenta see-through, and a
+// 44x44 cover for each ROM.
 #include <gba_base.h>
 #include <string.h>
 #include <stdio.h>
@@ -43,10 +44,18 @@ extern const unsigned char ASC_DATA[];
 #define WHEEL_BUF   ((u8*)pReadCache + RC_COVER)
 #define THUMB_BUF(i) ((u8*)pReadCache + RC_THUMBS + (i) * THUMB_FILE)
 
-// A small cache of covers, so moving one step reads one file, not five.
-// Emptied on every full redraw: the loader and other screens use pReadCache too.
-static s32 cache_item[SLOTS];
+// A small cache of covers, so moving one step reads one cover, not five. Emptied when the
+// folder changes (Carousel_forget); pReadCache is shared with other screens, so each cover
+// is checked against its checksum before it is used again.
+static s32 cache_item[SLOTS] = { -1, -1, -1, -1, -1 };
 static u8 cache_found[SLOTS];
+static u32 cache_sum[SLOTS];
+
+void Carousel_forget(void)
+{
+	u32 i;
+	for(i = 0; i < SLOTS; i++) cache_item[i] = -1;
+}
 
 static u32 Total(void) { return folder_total + game_total_SD; }
 
@@ -63,17 +72,24 @@ static u16 *Thumb(u32 idx, u32 sel)
 	const char *name = Name_of(idx, &is_dir);
 	if(is_dir) return 0;
 	for(i = 0; i < SLOTS; i++)
-		if(cache_item[i] == (s32)idx)
-			return cache_found[i] ? (u16*)(THUMB_BUF(i) + 8) : 0;
+		if(cache_item[i] == (s32)idx) {
+			if(!cache_found[i]) return 0;
+			if(Sum32(THUMB_BUF(i), THUMB_FILE) == cache_sum[i]) return (u16*)(THUMB_BUF(i) + 8);
+			victim = i;                       // overwritten since: read it again
+			goto load;
+		}
 	for(i = 0; i < SLOTS; i++) {          // reuse an empty slot, or the one farthest away
 		u32 d;
 		if(cache_item[i] < 0) { victim = i; break; }
 		d = cache_item[i] > (s32)sel ? cache_item[i] - sel : sel - cache_item[i];
 		if(d > far) { far = d; victim = i; }
 	}
+load:
 	cache_item[victim] = idx;
-	cache_found[victim] = Load_pic(name, ".cvs", THUMB_BUF(victim), THUMB, THUMB);
-	return cache_found[victim] ? (u16*)(THUMB_BUF(victim) + 8) : 0;
+	cache_found[victim] = Pictures_load(name, PIC_THUMB, THUMB_BUF(victim), THUMB, THUMB);
+	if(!cache_found[victim]) return 0;
+	cache_sum[victim] = Sum32(THUMB_BUF(victim), THUMB_FILE);
+	return (u16*)(THUMB_BUF(victim) + 8);
 }
 
 // Text at twice the size of the 6x12 font (ASCII only): 12x24 per character.
@@ -137,7 +153,7 @@ static void Show_stage(u32 sel)
 		return;
 	}
 	name = Name_of(sel, &is_dir);
-	if(!is_dir && Load_pic(name, ".whl", WHEEL_BUF, WHEEL_W, WHEEL_H))
+	if(!is_dir && Pictures_load(name, PIC_LOGO, WHEEL_BUF, WHEEL_W, WHEEL_H))
 		DrawPic((u16*)(WHEEL_BUF + 8), WHEEL_X, WHEEL_Y, WHEEL_W, WHEEL_H, 1, ICON_KEY, 1);
 	else
 		Show_name(name);
@@ -173,13 +189,13 @@ static void Show_strip(u32 sel)
 
 void Show_carousel(u32 show_offset, u32 file_select, u32 full)
 {
-	u32 i, sel = show_offset + file_select;
-	if(full)
-		for(i = 0; i < SLOTS; i++) cache_item[i] = -1;
+	u32 sel = show_offset + file_select;
+	(void)full;           // a full redraw (also each step past the first ten) keeps the cache
 	Show_stage(sel);
 	Show_strip(sel);
 }
 
 #else
 void Show_carousel(u32 show_offset, u32 file_select, u32 full) {}
+void Carousel_forget(void) {}
 #endif

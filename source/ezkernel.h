@@ -9,9 +9,11 @@
 //   0x14000-0x18E27  the selected game's cover (Show_cover_panel) or wheel logo (carousel)
 //   0x19000-0x1DBC7  carousel cover thumbnails
 //   0x1C000-0x1D8FF  theme picker's names (only while it is open)
+//   0x1DC00-0x1FFFF  the current folder's picture-pack index (pictures.c)
 #define RC_COVER   0x14000
 #define RC_THUMBS  0x19000
 #define RC_THEMES  0x1C000
+#define RC_INDEX   0x1DC00
 #define MAX_files     0x200
 #define MAX_folder    0x100
 #define MAX_NOR				0x40
@@ -111,7 +113,13 @@ extern u16 gl_color_list_sel_text;
 void Theme_picker(void);
 
 // Shared by the cover panel (ezkernel.c) and the carousel (carousel.c)
-u32 Load_pic(const char *romname, const char *suffix, u8 *buf, u16 w, u16 h);
+#define PIC_COVER 0   // 100x100, the cover panel
+#define PIC_THUMB 1   // 44x44, the carousel's strip
+#define PIC_LOGO  2   // 160x60, the carousel's logo
+u32 Pictures_load(const char *filename, u32 kind, u8 *buf, u16 w, u16 h);
+void Pictures_forget(void);
+u32 Sum32(const void *p, u32 bytes);
+void Carousel_forget(void);
 const char *System_label(const char *name);
 u32 Copy_text(char *dst, const char *src, u32 max);
 void Clean_title(char *title, u32 max, const char *name);
