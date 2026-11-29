@@ -116,3 +116,7 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   past the edge; the home screen's covers do).
 - The RetroManager name is no longer shown: the home screen's header has a small plain shape
   in its place, and each splash screen is titled with the theme's name.
+- Fix (`source/draw.c`): `Clear`, `ClearWithBG` and `DrawPic` draw nothing when asked to start
+  off the screen. Starting right of x=239 made the width negative, which as a u16 copied about
+  128 KB of scratch memory into the screen per line: the garbled home screen on the SYSTEM row,
+  where the third tile's outline starts at x=245.

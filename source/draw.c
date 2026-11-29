@@ -17,6 +17,9 @@ extern u8 pReadCache [MAX_pReadCache_size]EWRAM_BSS;
 //******************************************************************************
 void IWRAM_CODE Clear(u16 x, u16 y, u16 w, u16 h, u16 c, u8 isDrawDirect)
 {
+	// Nothing to draw if it starts off the screen. (Starting right of x=239 used to give a
+	// negative width, which as a u16 is huge: a copy of ~128 KB into the screen per line.)
+	if(x >= 240 || y >= 160 || w == 0 || h == 0) return;
 	u16 *p;
 	u16 yi,ww,hh;
     
@@ -38,6 +41,9 @@ void IWRAM_CODE Clear(u16 x, u16 y, u16 w, u16 h, u16 c, u8 isDrawDirect)
 //******************************************************************************
 void IWRAM_CODE ClearWithBG(u16* pbg,u16 x, u16 y, u16 w, u16 h, u8 isDrawDirect)
 {
+	// Nothing to draw if it starts off the screen. (Starting right of x=239 used to give a
+	// negative width, which as a u16 is huge: a copy of ~128 KB into the screen per line.)
+	if(x >= 240 || y >= 160 || w == 0 || h == 0) return;
 	u16 *p;
 	u16 yi,ww,hh;
     
@@ -55,6 +61,9 @@ void IWRAM_CODE ClearWithBG(u16* pbg,u16 x, u16 y, u16 w, u16 h, u8 isDrawDirect
 //******************************************************************************
 void IWRAM_CODE DrawPic(u16 *GFX, u16 x, u16 y, u16 w, u16 h, u8 isTrans, u16 tcolor, u8 isDrawDirect)
 {
+	// Nothing to draw if it starts off the screen. (Starting right of x=239 used to give a
+	// negative width, which as a u16 is huge: a copy of ~128 KB into the screen per line.)
+	if(x >= 240 || y >= 160 || w == 0 || h == 0) return;
 	u16 *p,c;
 	u16 xi,yi,ww,hh;
 
