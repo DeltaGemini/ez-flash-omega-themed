@@ -40,3 +40,20 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
 - `source/lang.c`: the SELECT help line reads "Covers on/off".
 - New pictures `COVERPANEL`, `NOCOVER`, `COVERDIR`; `NOTFOUND` removed.
 - `tools/make_covers.py` added; `tools/preview.py` shows the cover screen (and real `.cov` files).
+
+## Themes
+
+- `source/themes.c` added: the theme picker, opened with L+SELECT in the SD list. Lists the
+  `.bin` files in `/THEMES`, checks the chosen one is an Omega kernel (size, "ezkernel" title,
+  0x96 byte, header check byte), copies it to `/ezkernel.tmp`, then renames: the old
+  `/ezkernel.bin` to `/ezkernel_prev.bin`, the copy to `/ezkernel.bin`. The cart's boot loader
+  installs it when the GBA is switched on with R held.
+- `source/ezkernel.c`: L+SELECT opens the picker (SELECT alone still toggles covers); the Help
+  page lists it. `source/ezkernel.h` declares `Theme_picker`.
+- Colours renamed by role (`SP_PRIMARY`, `SP_FRAME1`, `SP_TEXT`, ...) and moved to the generated
+  `source/theme_palette.h`, which `theme.h` includes; `THEME_NAME` added.
+- `tools/themes.py` added (Starship Panels, Starship Panels Blue, Starship Bridge 1960s);
+  `tools/make_art.py` draws any of them (`--theme`, `--art`, `--header`) and writes the palette
+  header; `tools/preview.py` takes `--art`, `--palette`, `--out`; `./build.sh themes` builds
+  every theme into `themes/`. Michroma font added to `art/fonts`.
+- `art/RECENTLY.png` no longer has the "HISTORY" label, as the theme picker uses it too.

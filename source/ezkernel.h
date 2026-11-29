@@ -100,6 +100,8 @@ extern u16 gl_color_list_sel_text;
 
 #include "theme.h"
 
+void Theme_picker(void);
+
 u32 Setting_window(void);
 
 

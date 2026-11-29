@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Builds the kernel on Linux and leaves ezkernel.bin in this folder.
+# Builds the kernel on Linux.
 #
 # devkitARM's Makefile breaks when the folder's path has a space in it (this
 # project lives under "EZ Flash"), so the source is copied to a cache folder
 # with no spaces, built there, and the result copied back.
 #
-# Needs devkitPro's gba-dev group (devkitARM + libgba).
-# Usage: ./build.sh          build
-#        ./build.sh clean    remove the cached build
+# Needs devkitPro's gba-dev group (devkitARM + libgba), and Pillow for the artwork.
+# Usage: ./build.sh          build the default theme from art/: ezkernel.bin
+#        ./build.sh themes   build every theme in tools/themes.py: themes/<Theme name>.bin
+#                            (copy them to the card's THEMES folder; L+SELECT picks one)
+#        ./build.sh clean    remove the cached builds
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,16 +33,32 @@ fi
 
 [[ -f "$LIBGBA/lib/libgba.a" ]] || { echo "libgba not found in $LIBGBA (install devkitPro's gba-dev)" >&2; exit 1; }
 
-# Artwork: art/*.png -> source/images/*.h (the headers are committed too, so make alone still builds)
+# Copy the source to $1/src (keeping its build/ folder, so make only rebuilds what changed).
+copy_source() {
+  mkdir -p "$1"
+  rsync -a --delete --exclude .git --exclude build --exclude '/themes/' --exclude '/preview/' \
+    --exclude '*.gba' --exclude '*.elf' --exclude '/*.bin' "$here/" "$1/src/"
+}
+
+if [[ "${1:-}" == themes ]]; then
+  mkdir -p "$here/themes"
+  python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from themes import THEMES
+for k, t in THEMES.items(): print(k + "\t" + t["name"])' "$here/tools" |
+  while IFS=$'\t' read -r key name; do
+    w="$work/theme-$key"
+    copy_source "$w"
+    python3 -I "$here/tools/make_art.py" --theme "$key" --art "$w/src/art" --header "$w/src/source/theme_palette.h"
+    python3 -I "$here/tools/png2h.py" "$w/src/art" "$w/src/source/images"
+    make -C "$w/src" -j"$(nproc)" >"$w/make.log" 2>&1 || { tail -20 "$w/make.log"; exit 1; }
+    cp "$w/src/ezkernel.gba" "$here/themes/$name.bin"
+    echo "Built $(stat -c %s "$here/themes/$name.bin") bytes: themes/$name.bin"
+  done
+  exit 0
+fi
+
+# Default theme: art/*.png -> source/images/*.h (the headers are committed too, so make alone still builds)
 python3 -I "$here/tools/png2h.py"
-
-mkdir -p "$work"
-# Keep the cached build/ folder so make only rebuilds what changed.
-rsync -a --delete --exclude .git --exclude build --exclude '*.bin' --exclude '*.gba' --exclude '*.elf' \
-  "$here/" "$work/src/"
-# The two .bin inputs live in source/ and are needed.
-rsync -a "$here/source/" "$work/src/source/"
-
+copy_source "$work"
 make -C "$work/src" -j"$(nproc)"
 
 cp "$work/src/ezkernel.gba" "$here/ezkernel.bin"

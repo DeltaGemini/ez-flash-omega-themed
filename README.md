@@ -11,7 +11,9 @@ Definitive Edition, which uses a different kernel.
 
 - Starship Panels artwork and colours on every screen (tried on the cart).
 - **Covers:** the SD list sits beside a panel showing the selected game's box art, for GBA, GB,
-  GBC and NES. Not yet tried on the cart.
+  GBC and NES (tried on the cart).
+- **Themes:** L+SELECT picks a theme from the card's `THEMES` folder; three are built from
+  RetroManager's starship palettes. Not yet tried on the cart.
 - Everything else is K1.10's, unchanged.
 
 ## Building
@@ -32,13 +34,15 @@ the space in this project's path ("EZ Flash").
 The screens are drawn by code, not by hand, so the look can be tuned and redrawn:
 
 ```bash
-python3 tools/make_art.py   # draws art/*.png from the palette and the Antonio font
+python3 tools/make_art.py   # draws art/*.png and source/theme_palette.h for the default theme
 python3 tools/preview.py    # mocks up the screens with sample lists: preview/sheet.png
 ./build.sh                  # converts art/*.png to source/images/*.h and builds
 ```
 
-- `source/theme.h` holds the colours the kernel draws text, selection bars and buttons in. They
-  match RetroManager's Starship Panels palette, as does `make_art.py`: change both together.
+- Colours, fonts and shapes come from the theme in `tools/themes.py`. `make_art.py` draws the
+  pictures and writes the colours the kernel uses for text, selection bars and buttons into
+  `source/theme_palette.h`, so the two always match. `art/` and `theme_palette.h` in the repo
+  are the default theme, Starship Panels.
 - Each picture's size is fixed by where the kernel draws it; `tools/png2h.py` refuses a PNG of the
   wrong size. `make_art.py`'s opening comment lists where the kernel draws text over each one.
 - List icons use magenta (`#ff00ff`) as their see-through colour. Draw icons with hard edges, so
@@ -66,6 +70,35 @@ made are skipped. It lists the ROMs it found no art for.
 
 This replaces K1.10's thumbnails (120×80 `.bmp` files in `/IMGS`, GBA only, found by game code).
 
+## Themes
+
+A theme is a whole kernel, so changing it means installing another kernel; the kernel can stage
+one for you from the GBA:
+
+1. Put Omega kernel files (`.bin`) in the card's `THEMES` folder.
+2. In the SD list, press **L+SELECT**, pick a theme, and confirm with A.
+3. Switch off, then hold **R** while switching on: the cart installs it.
+
+The picker checks the file is an Omega kernel (size, "ezkernel" header and its check byte; the
+Omega DE's kernel is refused), copies it to `/ezkernel.bin`, and keeps the old one as
+`/ezkernel_prev.bin`. Any Omega kernel can be a theme, the DS Style ones included, but only
+kernels from this project have the picker to switch back from the GBA.
+
+Our three themes, after RetroManager's starship palettes (`tools/themes.py`):
+
+| Theme | Look |
+| --- | --- |
+| Starship Panels | orange, lilac and periwinkle; round ends and elbows; Antonio |
+| Starship Panels Blue | blues with amber highlights; round ends and elbows; Antonio |
+| Starship Bridge 1960s | red, gold, blue and green; square; striped rule; Michroma |
+
+```bash
+./build.sh themes                                     # themes/<Theme name>.bin
+cp themes/*.bin /run/media/daryl/boot/THEMES/
+```
+
+To add one, add an entry to `tools/themes.py` (colour roles are described at its top).
+
 ## Installing on the cart
 
 1. Copy `ezkernel.bin` to the root of the SD card.
@@ -83,8 +116,9 @@ been tested yet.
 | `source/ezkernel.c` | Main menu loop, file browser, starting games |
 | `source/draw.c` | Drawing: `DrawPic`, text, colours |
 | `source/images/*.h` | Screen artwork as raw 15-bit (RGB555) arrays, generated from `art/*.png` |
-| `source/theme.h` | The Starship Panels colours |
-| `art/`, `tools/` | Artwork PNGs, the Antonio font, and the scripts that draw, preview and convert them |
+| `source/theme.h`, `theme_palette.h` | Theme colours (the palette is generated) and layout constants |
+| `source/themes.c` | The theme picker |
+| `art/`, `tools/` | Artwork PNGs, fonts, the themes, and the scripts that draw, preview and convert them |
 | `source/setwindow.c` | Settings screen |
 | `source/lang.c` | English and Chinese text |
 | `source/goomba.h`, `jagoombacolor.h`, `pocketnes.h` | Built-in GB/GBC and NES emulators, as binary blobs |
@@ -98,7 +132,8 @@ See [CHANGES.md](CHANGES.md).
 
 - The EZ-Flash Omega kernel is © EZ-Flash and published under the Apache License 2.0
   ([LICENSE](LICENSE)). This fork is under the same licence.
-- Antonio font © The Antonio Project Authors, under the SIL Open Font License ([art/fonts/Antonio-OFL.txt](art/fonts/Antonio-OFL.txt)).
+- Antonio font © The Antonio Project Authors, and Michroma font © The Michroma Project Authors, both under the SIL
+  Open Font License ([Antonio-OFL.txt](art/fonts/Antonio-OFL.txt), [Michroma-OFL.txt](art/fonts/Michroma-OFL.txt)).
 - FatFs by ChaN ([source/ff15](source/ff15)), under its own licence.
 - The built-in emulators (Goomba, Jagoomba Color, PocketNES) belong to their authors and are included
   as the official kernel includes them.

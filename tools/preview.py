@@ -9,7 +9,8 @@ It is an approximation of what the kernel draws, not an emulator.
 With covers on, the SD list is shown beside a cover panel. Pass .cov files (made by
 tools/make_covers.py) to see real covers there; without them the no-cover picture shows.
 
-Usage: tools/preview.py [cover.cov ...]
+Usage: tools/preview.py [--art DIR --palette FILE --out DIR] [cover.cov ...]
+       (another theme: draw it with make_art.py --art/--header first)
 """
 import struct
 import sys
@@ -19,12 +20,22 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-ART = ROOT / "art"
-OUT = ROOT / "preview"
+def _opt(name, default):
+    if name in sys.argv:
+        i = sys.argv.index(name)
+        v = sys.argv[i + 1]
+        del sys.argv[i:i + 2]
+        return Path(v)
+    return default
+
+
+ART = _opt("--art", ROOT / "art")
+PALETTE = _opt("--palette", ROOT / "source" / "theme_palette.h")
+OUT = _opt("--out", ROOT / "preview")
 
 
 def theme():
-    t = (ROOT / "source" / "theme.h").read_text()
+    t = (ROOT / "source" / "theme.h").read_text() + PALETTE.read_text()
     cols = {}
     for name, r, g, b in re.findall(r"#define\s+(\w+)\s+RGB\(\s*(\d+),\s*(\d+),\s*(\d+)\)", t):
         cols[name] = tuple((int(v) * 255 + 15) // 31 for v in (r, g, b))
@@ -32,8 +43,8 @@ def theme():
 
 
 C = theme()
-TEXT, SEL_BG, SEL_TEXT = C["SP_PEACH"], C["SP_ORANGE"], C["SP_BLACK"]
-NOR_BG, MENU_BTN, KEY = C["SP_LILAC"], C["SP_DEEP"], C["ICON_KEY"]
+TEXT, SEL_BG, SEL_TEXT = C["SP_TEXT"], C["SP_PRIMARY"], C["SP_BLACK"]
+NOR_BG, MENU_BTN, KEY = C["SP_FRAME1"], C["SP_DEEP"], C["ICON_KEY"]
 
 _t = (ROOT / "source" / "asc126.h").read_text(encoding="latin-1")
 FONT = bytes(int(x, 16) for x in re.findall(r"0x([0-9A-Fa-f]{2})", _t[_t.index("{"):]))
@@ -105,7 +116,7 @@ def with_menu(im):
     im.paste(art("MENU"), (56, 25))
     items = ["Clean boot", "Boot with addon", "Save type", "Write to NOR", "Cheats"]
     for i, s in enumerate(items):
-        text(im, s, 60, 30 + i * 14, C["SP_ORANGE"] if i == 0 else TEXT)
+        text(im, s, 60, 30 + i * 14, C["SP_PRIMARY"] if i == 0 else TEXT)
     rect(im, 60, 117, 55, 14, MENU_BTN)
     rect(im, 125, 117, 55, 14, MENU_BTN)
     text(im, "  OK", 60, 118, TEXT)
@@ -138,9 +149,9 @@ def covers_screen(rows, select, cover=None, title=None, label="GBA", size="8M", 
         text(im, name[:18], 17, y, SEL_TEXT if i == select else TEXT)
     # Show_cover_frame
     im.paste(art("COVERPANEL"), (128, 20))
-    rect(im, 128, 63, 6, 48, C["SP_PERI"])
-    rect(im, 128, 113, 6, 12, C["SP_RED"])
-    rect(im, 128, 127, 6, 33, C["SP_PEACH"])
+    rect(im, 128, 63, 6, 48, C["SP_FRAME2"])
+    rect(im, 128, 113, 6, 12, C["SP_ALERT"])
+    rect(im, 128, 127, 6, 33, C["SP_BLOCK"])
     text(im, "FOLDER" if folder else label, 140, 21, SEL_TEXT)
     if size and not folder:
         text(im, size, 236 - len(size) * 6, 21, SEL_TEXT)
@@ -177,7 +188,7 @@ def main():
     help_ = art("HELP")
     for i, (k, v) in enumerate([("START  :", "Recently played"), ("SELECT :", "Settings"),
                                 ("L + A  :", "Delete file"), ("L+START:", "Thumbnails")]):
-        text(help_, k, 3, 20 + i * 15, C["SP_ORANGE"])
+        text(help_, k, 3, 20 + i * 15, C["SP_PRIMARY"])
         text(help_, v, 52, 20 + i * 15, TEXT)
     shots["help"] = help_
     covs = [read_cov(p) for p in sys.argv[1:]]

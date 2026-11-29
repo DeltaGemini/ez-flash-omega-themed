@@ -91,15 +91,15 @@ u16 gl_cheat_on;
 
 //----------------------------------------
 // Starship Panels colours (see theme.h)
-u16 gl_color_selected     = SP_ORANGE;   // highlighted item in menus and settings
-u16 gl_color_text         = SP_PEACH;
-u16 gl_color_selectBG_sd  = SP_ORANGE;   // selection bar, SD list
-u16 gl_color_selectBG_nor = SP_LILAC;    // selection bar, NOR list
+u16 gl_color_selected     = SP_PRIMARY;   // highlighted item in menus and settings
+u16 gl_color_text         = SP_TEXT;
+u16 gl_color_selectBG_sd  = SP_PRIMARY;   // selection bar, SD list
+u16 gl_color_selectBG_nor = SP_FRAME1;    // selection bar, NOR list
 u16 gl_color_list_sel_text = SP_BLACK;   // text on a selection bar
 u16 gl_color_MENU_btn     = SP_DEEP;     // menu buttons; also the text of a cheat item that is off
-u16 gl_color_cheat_count  = SP_GREEN;
+u16 gl_color_cheat_count  = SP_SUCCESS;
 u16 gl_color_cheat_black  = SP_BLACK;
-u16 gl_color_NORFULL      = SP_RED;
+u16 gl_color_NORFULL      = SP_ALERT;
 u16 gl_color_btn_clean    = SP_DEEP;
 //******************************************************************************
 void delay(u32 R0)
@@ -144,6 +144,8 @@ void Show_help_window()
 		
 	DrawHZText12("L+START:",0,3,65, gl_color_selected,1);
 		DrawHZText12(gl_LSTART_help,0,52,65, gl_color_text,1);	
+	DrawHZText12("L+SEL  :",0,3,80, gl_color_selected,1);
+		DrawHZText12("Themes",0,52,80, gl_color_text,1);
 		
 	DrawHZText12(gl_online_manual,0,240-70-7,77, gl_color_text,1);
 	while(1)
@@ -1475,9 +1477,9 @@ static void Show_cover_title(const char *name)
 static void Show_cover_frame(void)
 {
 	DrawPic((u16*)gImage_COVERPANEL, 128, 20, 112, 41, 0, 0, 1);
-	Clear(128,  63, 6, 48, SP_PERI, 1);
-	Clear(128, 113, 6, 12, SP_RED, 1);
-	Clear(128, 127, 6, 160 - 127, SP_PEACH, 1);
+	Clear(128,  63, 6, 48, SP_FRAME2, 1);
+	Clear(128, 113, 6, 12, SP_ALERT, 1);
+	Clear(128, 127, 6, 160 - 127, SP_BLOCK, 1);
 }
 
 // No cover / a folder: a small picture (80x50) in the middle of the cleared cover area.
@@ -1986,8 +1988,18 @@ re_showfile:
 			}
 			else if(keysdown & KEY_SELECT)
 			{
-				gl_show_Thumbnail = !gl_show_Thumbnail;
-				save_set_info_SELECT();
+				if(key_L && (page_num==SD_list))   // L+SELECT: theme picker (themes.c)
+				{
+					Theme_picker();
+					key_L = 0;
+					setRepeat(5,1);
+					DrawPic((u16*)gImage_SD, 0, 0, 240, 160, 0, 0, 1);
+				}
+				else
+				{
+					gl_show_Thumbnail = !gl_show_Thumbnail;
+					save_set_info_SELECT();
+				}
 				updata=1;
 			}	
 			else if(keysdown & KEY_A)
