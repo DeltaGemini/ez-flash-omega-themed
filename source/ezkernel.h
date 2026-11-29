@@ -4,6 +4,14 @@
 #include "ff.h"
 
 #define MAX_pReadCache_size 0x20000
+// pReadCache while browsing (it is also the loader's buffer, so all of this is temporary):
+//   0x00000-0x12BFF  Vcache (off-screen drawing)
+//   0x14000-0x18E27  the selected game's cover (Show_cover_panel) or wheel logo (carousel)
+//   0x19000-0x1DBC7  carousel cover thumbnails
+//   0x1C000-0x1D8FF  theme picker's names (only while it is open)
+#define RC_COVER   0x14000
+#define RC_THUMBS  0x19000
+#define RC_THEMES  0x1C000
 #define MAX_files     0x200
 #define MAX_folder    0x100
 #define MAX_NOR				0x40

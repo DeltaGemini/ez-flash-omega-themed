@@ -40,6 +40,23 @@ copy_source() {
     --exclude '*.gba' --exclude '*.elf' --exclude '/*.bin' "$here/" "$1/src/"
 }
 
+# Fail if the program doesn't fit the GBA's memory. The linker doesn't catch work RAM
+# (EWRAM, 256 KB) overflowing, and memory past its end wraps round onto the start.
+check_memory() {
+  python3 -I - "$1" <<'PY'
+import re, sys
+m = open(sys.argv[1]).read()
+sym = lambda s: int(re.search(r"0x([0-9a-f]+)\s+" + s + r"\b", m).group(1), 16)
+ew = sym("__eheap_start") - 0x02000000
+stack = sym("__sp_usr") - sym("__iheap_start")
+print(f"memory: work RAM {ew} of 262144 bytes, {stack} bytes left for the stack in IWRAM")
+if ew > 0x40000:
+    sys.exit(f"work RAM overflows by {ew - 0x40000} bytes")
+if stack < 0x1000:
+    sys.exit(f"only {stack} bytes left for the stack")
+PY
+}
+
 if [[ "${1:-}" == themes ]]; then
   mkdir -p "$here/themes"
   python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from themes import THEMES
@@ -50,6 +67,7 @@ for k, t in THEMES.items(): print(k + "\t" + t["name"])' "$here/tools" |
     python3 -I "$here/tools/make_art.py" --theme "$key" --art "$w/src/art" --header "$w/src/source/theme_palette.h"
     python3 -I "$here/tools/png2h.py" "$w/src/art" "$w/src/source/images"
     make -C "$w/src" -j"$(nproc)" >"$w/make.log" 2>&1 || { tail -20 "$w/make.log"; exit 1; }
+    check_memory "$w/src/build/ezkernel.map"
     cp "$w/src/ezkernel.gba" "$here/themes/$name.bin"
     echo "Built $(stat -c %s "$here/themes/$name.bin") bytes: themes/$name.bin"
   done
@@ -60,6 +78,7 @@ fi
 python3 -I "$here/tools/png2h.py"
 copy_source "$work"
 make -C "$work/src" -j"$(nproc)"
+check_memory "$work/src/build/ezkernel.map"
 
 cp "$work/src/ezkernel.gba" "$here/ezkernel.bin"
 echo "Built $(stat -c %s "$here/ezkernel.bin") bytes: $here/ezkernel.bin"

@@ -23,10 +23,13 @@ extern FIL gfile;
 #define ROWS          10
 #define KERNEL_MIN    0x10000
 #define KERNEL_MAX    0x400000     // 4 MB; Omega kernels are about 1.4 MB
-#define CHUNK         0x20000      // pReadCache's size
+#define CHUNK         0x10000      // copy buffer: the first half of pReadCache
 
+// Work RAM is full, so the names live in pReadCache's last 16 KB (layout in ezkernel.h),
+// clear of the copy buffer. Covers and the carousel use that area too: whoever opens the
+// picker redraws everything afterwards.
 typedef struct { char name[NAME_LEN]; } THEME_ENTRY;
-static THEME_ENTRY themes[MAX_THEMES] EWRAM_BSS;
+#define themes ((THEME_ENTRY*)(pReadCache + RC_THEMES))
 
 static int ends_with_bin(const char *s)
 {

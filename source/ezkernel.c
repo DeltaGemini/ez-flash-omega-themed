@@ -1395,7 +1395,7 @@ void Sort_file(game_total_SD)
 #define COVER_W    100
 #define COVER_H    100
 #define COVER_FILE (8 + COVER_W*COVER_H*2)
-#define COVER_BUF  ((u8*)pReadCache + 0x14000)   // clear of Vcache (0-0x12BFF)
+#define COVER_BUF  ((u8*)pReadCache + RC_COVER)   // see the layout in ezkernel.h
 
 static u32 Load_cover(TCHAR *romname)
 {
