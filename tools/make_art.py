@@ -46,7 +46,7 @@ def use_theme(key):
     STYLE = THEME["style"]
     LAYOUT = THEME.get("layout", "list")
     BG = rgb(THEME.get("bg", "#000000"))
-    FONT = ROOT / "art" / "fonts" / THEME["font"]
+    FONT = None if THEME["font"] == "kernel" else ROOT / "art" / "fonts" / THEME["font"]
     PRIMARY, FRAME1, FRAME2, BLOCK, ALERT = (rgb(THEME[k]) for k in ("primary", "frame1", "frame2", "block", "alert"))
     TEXT, TEXT2, SUCCESS, DEEP, DIM = (rgb(THEME[k]) for k in ("text", "text2", "success", "deep", "dim"))
 
@@ -59,8 +59,45 @@ def legend():
     return STYLE == "legend"
 
 
+def pocket():
+    return STYLE == "pocket"
+
+
 def radius(r):
-    return 0 if square() else r
+    return 0 if square() else min(r, 4) if pocket() else r
+
+
+def round_px():
+    """The kernel's corner radius for the home screen's row labels (THEME_ROUND)."""
+    return radius(9)
+
+
+# The kernel's 6x12 font (source/asc126.h): for themes whose font is "kernel"
+_ASC = None
+
+
+def kernel_text(im, xy, text, fill, anchor="ls", scale=1):
+    global _ASC
+    if _ASC is None:
+        import re as _re
+        src = (ROOT / "source" / "asc126.h").read_text(encoding="latin-1")
+        _ASC = bytes(int(x, 16) for x in _re.findall(r"0x([0-9A-Fa-f]{2})", src[src.index("{"):]))
+    x, y = xy
+    w = len(text) * 6 * scale
+    x -= {"l": 0, "m": w // 2, "r": w}[anchor[0]]
+    y -= {"s": 10 * scale, "m": 6 * scale, "t": 0}.get(anchor[1], 10 * scale)
+    px = im.load()
+    for ch in text:
+        g = _ASC[ord(ch) * 12: ord(ch) * 12 + 12]
+        for row in range(12):
+            for bit in range(8):
+                if g[row] & (0x80 >> bit):
+                    for dy in range(scale):
+                        for dx in range(scale):
+                            xx, yy = x + bit * scale + dx, y + row * scale + dy
+                            if 0 <= xx < im.width and 0 <= yy < im.height:
+                                px[xx, yy] = fill
+        x += 6 * scale
 
 
 def font(size, weight=700):
@@ -79,6 +116,9 @@ def pill(d, box, fill, left=True, right=True):
     x0, y0, x1, y1 = box
     if square():
         d.rectangle(box, fill=fill)
+        return
+    if pocket():
+        d.rounded_rectangle(box, radius=4, fill=fill, outline=TEXT)
         return
     r = (y1 - y0 + 1) // 2
     d.rectangle((x0 + (r if left else 0), y0, x1 - (r if right else 0), y1), fill=fill)
@@ -114,6 +154,10 @@ def label(d, xy, text, size, fill=BLACK, anchor="rs", weight=700, max_w=None):
     A wide font (Michroma) that would have to go below 8px to fit is unreadable on the GBA:
     such labels use the condensed Antonio instead."""
     global FONT
+    if FONT is None:          # the kernel's pixel font: 6x12, or doubled for big text
+        scale = 2 if size >= 18 and (not max_w or len(text) * 12 <= max_w) else 1
+        kernel_text(d._image, xy, text, fill, anchor, scale)
+        return
     theme_font, s = FONT, size
     f = font(s, weight)
     while max_w and s > 6 and d.textlength(text, font=f) > max_w:
@@ -135,6 +179,10 @@ def header_rule(d, y0, y1, colour):
         d.rectangle((0, y0, W - 1, y0), fill=PRIMARY)
         d.rectangle((0, y0 + 1, W - 1, y1), fill=BLOCK)
         return
+    if pocket():
+        d.rectangle((0, y0, W - 1, y0), fill=TEXT)
+        d.rectangle((0, y0 + 1, W - 1, y1), fill=FRAME1)
+        return
     if not square():
         d.rectangle((0, y0, W - 1, y1), fill=colour)
         return
@@ -154,6 +202,10 @@ def page(active, body=None):
     for i, name in enumerate(TABS):
         x0, x1 = i * 20, i * 20 + 18
         col = PRIMARY if i == active else (FRAME2 if i % 2 == 0 else FRAME1)
+        if pocket():
+            d.rounded_rectangle((x0, 0, x1, 15), radius=3, fill=PRIMARY if i == active else DEEP, outline=TEXT)
+            kernel_text(im, ((x0 + x1) // 2 + 1, 13), ("SD", "NOR", "SET", "?")[i], TEXT, "ms")
+            continue
         if legend():
             d.rectangle((x0, 0, x1, 15), fill=col, outline=PRIMARY if i != active else BLOCK)
             label(d, ((x0 + x1) // 2 + 1, 12), name, 9, fill=BLACK if i == active else TEXT,
@@ -196,6 +248,8 @@ def menu():
     d.rounded_rectangle((3, 3, w - 4, h - 4), radius=radius(3), fill=BG)
     if legend():
         d.rectangle((0, 0, w - 1, h - 1), outline=PRIMARY)
+    if pocket():
+        d.rounded_rectangle((0, 0, w - 1, h - 1), radius=4, outline=TEXT)
     return im
 
 
@@ -238,6 +292,8 @@ def coverdir():
 def splash():
     if legend():
         return legend_splash()
+    if pocket():
+        return pocket_splash()
     im = Image.new("RGB", (W, H), BLACK)
     d = ImageDraw.Draw(im)
     elbow(d, 0, 0, W - 1, 44, 34, 12, PRIMARY, "tl", outer=22, inner=8)
@@ -334,6 +390,127 @@ def thumb_tile(kind):
     return im
 
 
+# --- the pocket style ---------------------------------------------------------------------
+
+def pocket_splash():
+    """A sky, a strip of grass and a dialogue box: an original handheld-RPG look."""
+    im = Image.new("RGB", (W, H))
+    d = ImageDraw.Draw(im)
+    top, bottom = rgb("#7ec4f4"), rgb("#d8f0fc")
+    for y in range(112):
+        d.line((0, y, W - 1, y), fill=mix(top, bottom, y / 111))
+    for cx, cy in ((46, 30), (170, 52), (120, 18)):          # pixel clouds
+        for dx, dy, r in ((0, 0, 9), (10, -4, 11), (22, 0, 9)):
+            d.ellipse((cx + dx - r, cy + dy - r // 2, cx + dx + r, cy + dy + r // 2), fill=(255, 255, 255))
+    d.rectangle((0, 100, W - 1, 111), fill=rgb("#6cc04a"))
+    d.rectangle((0, 100, W - 1, 101), fill=rgb("#4a9a34"))
+    d.rectangle((0, 112, W - 1, H - 1), fill=BG)
+    d.rounded_rectangle((6, 108, W - 7, H - 6), radius=5, fill=(255, 255, 255), outline=TEXT, width=2)
+    d.rounded_rectangle((9, 111, W - 10, H - 9), radius=3, outline=FRAME2)
+    kernel_text(im, (16, 132), "RETROMANAGER", TEXT, "ls", scale=2)
+    kernel_text(im, (16, 147), "GAME LIBRARY  " + THEME["name"].upper(), TEXT2, "ls")
+    d.polygon([(W - 22, 140), (W - 14, 140), (W - 18, 145)], fill=FRAME1)   # the "more" arrow
+    return im
+
+
+# --- the home screen (source/home.c) --------------------------------------------------------
+
+HOME_LABELS = ["NOR", "GBA", "GB/GBC", "NES", "SYSTEM"]
+SYSTEM_ICONS = ["recent", "themes", "settings", "help", "files"]
+
+
+def home_colours():
+    """Row colours, as home.c's Build_rows gives them"""
+    return {"NOR": FRAME2, "GBA": PRIMARY, "GB/GBC": FRAME1, "NES": ALERT, "SYSTEM": BLOCK}
+
+
+def home_head():
+    """The home screen's header, 240x16; home.c writes the row and position on the right."""
+    im = Image.new("RGB", (W, 16), BG)
+    d = ImageDraw.Draw(im)
+    if legend():
+        d.rectangle((0, 0, 70, 12), fill=FRAME2, outline=PRIMARY)
+        label(d, (35, 10), "RETROMANAGER", 9, fill=PRIMARY, anchor="ms", max_w=66)
+    elif pocket():
+        d.rounded_rectangle((0, 0, 82, 12), radius=4, fill=FRAME1, outline=TEXT)
+        kernel_text(im, (41, 11), "RETROMANAGER", (255, 255, 255), "ms")
+    else:
+        pill(d, (0, 0, 60, 12), FRAME1, left=True, right=False)
+        label(d, (58, 11), "RETROMANAGER", 9, max_w=54)
+    header_rule(d, 14, 15, FRAME1)
+    return im
+
+
+def home_labels(big):
+    """Row labels: big ones black on magenta (drawn over the row's colour block), 36x14 each;
+    slim ones in the row's colour on the background, 36x12 each."""
+    h = 14 if big else 12
+    im = Image.new("RGB", (36, h * len(HOME_LABELS)), KEY if big else BG)
+    d = ImageDraw.Draw(im)
+    colours = home_colours()
+    for i, name in enumerate(HOME_LABELS):
+        col = BLACK if big else (TEXT if pocket() else colours[name])
+        y = i * h
+        if FONT is None:      # 6 px a letter: "GB/GBC" is the full 36 px
+            kernel_text(im, (36, y + h - 2), name, col, "rs")
+            continue
+        # draw on a scratch image and threshold, so big labels have no blended (non-key) edges
+        tmp = Image.new("L", (36, h), 0)
+        td = ImageDraw.Draw(tmp)
+        f_size = 11 if big else 9
+        sub = Image.new("RGB", (36, h))
+        label(ImageDraw.Draw(sub), (35, h - 2), name, f_size, fill=(255, 255, 255), max_w=34)
+        mask = sub.convert("L").point(lambda v: 255 if v > 110 else 0)
+        if big:
+            im.paste(col, (0, y), mask)
+        else:
+            im.paste(col, (0, y), sub.convert("L"))
+    return im
+
+
+def system_icon(kind, s):
+    """A SYSTEM row icon, s x s, on magenta"""
+    im = Image.new("RGB", (s, s), KEY)
+    d = ImageDraw.Draw(im)
+    col = FRAME1 if pocket() else PRIMARY
+    c, w = s // 2, max(1, s // 12)
+    if kind == "recent":
+        d.ellipse((s * .12, s * .12, s * .88, s * .88), outline=col, width=w + 1)
+        d.line((c, c, c, s * .28), fill=col, width=w + 1)
+        d.line((c, c, s * .7, c), fill=col, width=w + 1)
+    elif kind == "themes":
+        for i, cc in enumerate((PRIMARY, FRAME1, FRAME2)):
+            d.rectangle((s * .1 + i * s * .28, s * .18, s * .1 + i * s * .28 + s * .22, s * .82), fill=cc)
+    elif kind == "settings":
+        d.ellipse((s * .2, s * .2, s * .8, s * .8), fill=col)
+        for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0), (-.7, -.7), (.7, .7), (-.7, .7), (.7, -.7)):
+            x, y = c + dx * s * .36, c + dy * s * .36
+            d.rectangle((x - s * .08, y - s * .08, x + s * .08, y + s * .08), fill=col)
+        d.ellipse((c - s * .12, c - s * .12, c + s * .12, c + s * .12), fill=KEY)
+    elif kind == "help":
+        if FONT is None:
+            kernel_text(im, (c, s - s // 6), "?", col, "ms", scale=max(1, s // 12))
+        else:
+            label(d, (c, s * .82), "?", int(s * .8), fill=col, anchor="ms")
+    else:
+        d.rectangle((s * .1, s * .2, s * .45, s * .3), fill=col)
+        d.rectangle((s * .1, s * .28, s * .9, s * .82), fill=col)
+    # hard edges only: anything not clearly the icon becomes see-through
+    px = im.load()
+    for y in range(s):
+        for x in range(s):
+            if px[x, y] != KEY and sum(abs(a - b) for a, b in zip(px[x, y], KEY)) < 120:
+                px[x, y] = KEY
+    return im
+
+
+def home_icons(s):
+    im = Image.new("RGB", (s, s * len(SYSTEM_ICONS)), KEY)
+    for i, k in enumerate(SYSTEM_ICONS):
+        im.paste(system_icon(k, s), (0, i * s))
+    return im
+
+
 # --- list icons (16x14, magenta is see-through) -----------------------------------------
 
 GLYPHS = {  # 3x5 capitals
@@ -399,7 +576,9 @@ def palette_header(key):
     lines = [f"// Generated by tools/make_art.py for the \"{key}\" theme: do not edit (see tools/themes.py).",
              "#ifndef THEME_PALETTE_H", "#define THEME_PALETTE_H", "",
              f"#define THEME_NAME     \"{THEME['name']}\"",
-             f"#define THEME_CAROUSEL {1 if LAYOUT == 'carousel' else 0}   // 1: the SD list is a carousel", ""]
+             f"#define THEME_CAROUSEL {1 if LAYOUT == 'carousel' else 0}   // 1: the SD list is a carousel",
+             f"#define THEME_HOME     {1 if LAYOUT == 'home' else 0}   // 1: the home screen of rows",
+             f"#define THEME_ROUND    {round_px()}   // corner radius of the home screen's row labels", ""]
     for name, c in roles:
         r, g, b = to5(c)
         lines.append(f"#define SP_{name:<8s} RGB({r:2d},{g:2d},{b:2d})   // #{c[0]:02x}{c[1]:02x}{c[2]:02x}")
@@ -422,6 +601,12 @@ def main():
         "icons": icons(), "icon_GB": icon_pill(BLOCK, "GB"), "icon_FC": icon_pill(ALERT, "NES"),
         "nor_icon": icon_pill(FRAME2, "NOR"),
     }
+    if LAYOUT == "home":
+        pics["HOMEHEAD"] = home_head()
+        pics["HOMELABELS"] = home_labels(True)
+        pics["HOMELABELS2"] = home_labels(False)
+        pics["HOMEICONS"] = home_icons(32)
+        pics["HOMEICONS2"] = home_icons(16)
     if LAYOUT == "carousel":
         pics["SD"] = carousel_page()
         pics["THUMBDIR"] = thumb_tile("dir")

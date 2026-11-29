@@ -9,13 +9,31 @@ Definitive Edition, which uses a different kernel.
 
 ## Status
 
-- Starship Panels artwork and colours on every screen (tried on the cart).
-- **Covers:** the SD list sits beside a panel showing the selected game's box art, for GBA, GB,
-  GBC and NES (tried on the cart).
-- **Themes:** L+SELECT picks a theme from the card's `THEMES` folder: three after RetroManager's
-  starship palettes, and Legend, a fantasy-adventure theme that browses as a carousel of covers.
-  Not yet tried on the cart.
-- Everything else is K1.10's, unchanged.
+- **Home screen:** rows of covers, NOR, GBA, GB/GBC and SYSTEM, instead of folders. Not yet
+  tried on the cart.
+- **Themes:** five, picked on the GBA from the card's `THEMES` folder (theme switching and the
+  first themes tried on the cart).
+- **Covers** from the card's own box art, converted ahead of time (tried on the cart).
+- Everything else is K1.10's: the game menu, save types, cheats, NOR writing, settings.
+
+## Home screen
+
+All five themes open on a home screen instead of the folder list:
+
+| Row | Holds |
+| --- | --- |
+| NOR | the games in the cart's NOR flash; free space in the header and as a bar in the label |
+| GBA, GB/GBC (NES) | every game on the card for those systems, subfolders included, by title |
+| SYSTEM | Recently played, Themes, Settings, Help, Files (the folder browser) |
+
+The selected row is large (64×64 covers, the chosen one framed, its title underneath); the
+others are strips of small covers. Rows run off the screen as you move. ↑/↓ change row, ←/→
+move along it, L/R jump four, **A** opens the usual game menu, **START** opens Recently played.
+In Files, **B** in the top folder comes back to the home screen.
+
+The rows come from the card's library file (below), so run `make_covers.py` after adding or
+removing games. Games are launched through K1.10's own code, by path, the way Recently played
+launches them. (`source/home.c`)
 
 ## Building
 
@@ -64,21 +82,25 @@ The kernel can't decode PNGs, so covers are converted ahead of time from the box
 python3 tools/make_covers.py /run/media/daryl/boot      # add --dry-run to see what it would do
 ```
 
-For each folder of ROMs it writes one file, `<folder>/media/omega/pictures.pak`, holding for
-every ROM whatever art it finds (next to the ROM, then in the folders above):
+It writes one file for the whole card, `/media/omega/library.pak`, holding the home screen's
+rows (each game's path and its title without "(USA, Europe)"-style tags; a game in several
+folders appears once) and, for every ROM, whatever art it finds next to the ROM or in the
+folders above:
 
 | Picture | From | Size | Used by |
 | --- | --- | --- | --- |
-| cover | `media/box2d/`, then `box2dfront/` | 100×100 | the cover panel |
-| small cover | the same | 44×44 | a carousel's strip of covers |
+| cover | `media/box2d/`, then `box2dfront/` | 100×100 | the cover panel (list themes) |
+| small cover | the same | 44×44 | a carousel's strip |
 | logo | `media/wheel/` | 160×60, magenta see-through | the middle of a carousel |
+| home cover | `media/box2d/`, then `box2dfront/` | 64×64 | the home screen's selected row |
+| strip cover | the same | 20×20 | the home screen's other rows |
 
-One file per folder because finding a file by name among hundreds of long names is slow on the
-GBA: the kernel opens the pack once per folder and keeps its index, so a picture is a seek and a
-read. The format is described at the top of `make_covers.py`. Run it again after adding games or
-art; packs that are up to date are skipped. It lists the ROMs it found no box art for.
-`--remove-old` deletes the separate `.cov`/`.cvs`/`.whl` files earlier versions wrote. Folders
-named `media` are hidden from the GBA's browser.
+One file because finding files by name among hundreds of long names is slow on the GBA: the
+kernel opens it once and keeps its index, so a picture is a seek and a read. The format is
+described at the top of `make_covers.py`. Run it again after adding games or art; it only
+rewrites the file when something changed. It lists the ROMs it found no box art for.
+`--remove-old` deletes picture files earlier versions wrote. Folders named `media` are hidden
+from the GBA's browser.
 
 This replaces K1.10's thumbnails (120×80 `.bmp` files in `/IMGS`, GBA only, found by game code).
 
@@ -88,7 +110,8 @@ A theme is a whole kernel, so changing it means installing another kernel; the k
 one for you from the GBA:
 
 1. Put Omega kernel files (`.bin`) in the card's `THEMES` folder.
-2. In the SD list, press **L+SELECT**, pick a theme, and confirm with A.
+2. On the home screen pick **SYSTEM → Themes** (or press **L+SELECT** in a folder list), pick a
+   theme, and confirm with A.
 3. Switch off, then hold **R** while switching on: the cart installs it.
 
 The picker checks the file is an Omega kernel (size, "ezkernel" header and its check byte; the
@@ -96,14 +119,19 @@ Omega DE's kernel is refused), copies it to `/ezkernel.bin`, and keeps the old o
 `/ezkernel_prev.bin`. Any Omega kernel can be a theme, the DS Style ones included, but only
 kernels from this project have the picker to switch back from the GBA.
 
-Our three themes, after RetroManager's starship palettes (`tools/themes.py`):
+Our themes (`tools/themes.py`), all with the home screen:
 
 | Theme | Look |
 | --- | --- |
 | Starship Panels | orange, lilac and periwinkle; round ends and elbows; Antonio |
 | Starship Panels Blue | blues with amber highlights; round ends and elbows; Antonio |
 | Starship Bridge 1960s | red, gold, blue and green; square; striped rule; Michroma |
-| Legend | forest green and gold, serif lettering; **carousel**: the game's logo (or its name, large) in the middle, a strip of covers along the bottom; ←/→ move, ↑/↓ jump ten |
+| Legend | forest green and gold; gold-trimmed boxes; Noto Serif |
+| Pocket | a bright handheld-RPG look: light background, rounded outlined boxes, red, blue and yellow; the kernel's pixel font |
+
+Themes can also use the older layouts: `"list"` (the folder list with the cover panel) or
+`"carousel"` (the selected game's logo in the middle and a strip of covers along the bottom,
+`source/carousel.c`).
 
 ```bash
 ./build.sh themes                                     # themes/<Theme name>.bin
@@ -132,6 +160,8 @@ been tested yet.
 | `source/images/*.h` | Screen artwork as raw 15-bit (RGB555) arrays, generated from `art/*.png` |
 | `source/theme.h`, `theme_palette.h` | Theme colours (the palette is generated) and layout constants |
 | `source/themes.c` | The theme picker |
+| `source/home.c` | The home screen, for home themes |
+| `source/pictures.c` | Reading the card's library file |
 | `source/carousel.c` | The carousel, for carousel themes |
 | `art/`, `tools/` | Artwork PNGs, fonts, the themes, and the scripts that draw, preview and convert them |
 | `source/setwindow.c` | Settings screen |
@@ -150,8 +180,9 @@ See [CHANGES.md](CHANGES.md).
 - Antonio font © The Antonio Project Authors, and Michroma font © The Michroma Project Authors, both under the SIL
   Open Font License ([Antonio-OFL.txt](art/fonts/Antonio-OFL.txt), [Michroma-OFL.txt](art/fonts/Michroma-OFL.txt));
   Noto Serif © The Noto Project Authors, under the same licence ([NotoSerif-OFL.txt](art/fonts/NotoSerif-OFL.txt)).
-- Legend is an original theme in a fantasy-adventure spirit; it uses no game's names, logos or art
-  of its own. The covers and logos it shows are the ones on your card.
+- Legend and Pocket are original themes in the spirit of fantasy-adventure and handheld-RPG games;
+  they use no game's names, logos or art of their own. The covers and logos they show are the
+  ones on your card.
 - FatFs by ChaN ([source/ff15](source/ff15)), under its own licence.
 - The built-in emulators (Goomba, Jagoomba Color, PocketNES) belong to their authors and are included
   as the official kernel includes them.

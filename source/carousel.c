@@ -41,7 +41,7 @@ extern const unsigned char ASC_DATA[];
 #define MID_X       98          // x of the middle cover
 #define THUMB_FILE  (8 + THUMB * THUMB * 2)
 
-#define WHEEL_BUF   ((u8*)pReadCache + RC_COVER)
+#define WHEEL_BUF   ((u8*)pReadCache + RC_LOGO)
 #define THUMB_BUF(i) ((u8*)pReadCache + RC_THUMBS + (i) * THUMB_FILE)
 
 // A small cache of covers, so moving one step reads one cover, not five. Emptied when the

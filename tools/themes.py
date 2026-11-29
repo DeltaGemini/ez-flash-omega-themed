@@ -16,37 +16,48 @@ kernel (source/theme_palette.h, written by make_art.py):
   bg        the background behind lists and messages (black unless given)
 
 style is "panels" (round ends and elbows, Antonio), "bridge" (square, chunky, Michroma,
-a striped rule under the header) or "legend" (gold-trimmed boxes on forest green, a serif).
+a striped rule under the header), "legend" (gold-trimmed boxes on forest green, a serif) or
+"pocket" (rounded, outlined boxes on a light background, the kernel's own pixel font).
+font "kernel" means the kernel's 6x12 font.
 
-layout is "list" (the SD list, with the cover panel when covers are on; the default) or
-"carousel" (the selected game's logo or name in the middle, a strip of covers along the
-bottom, left/right to move: source/carousel.c).
+layout is
+  "list"      the SD list, with the cover panel when covers are on (the default)
+  "carousel"  the selected game's logo or name in the middle, a strip of covers along the
+              bottom (source/carousel.c)
+  "home"      a home screen of rows of covers, NOR, GBA, GB/GBC and SYSTEM, no folders
+              (source/home.c)
 """
 
 THEMES = {
     "panels": {
-        "name": "Starship Panels", "style": "panels", "font": "Antonio.ttf",
+        "name": "Starship Panels", "style": "panels", "font": "Antonio.ttf", "layout": "home",
         "primary": "#ff9900", "frame1": "#cc99cc", "frame2": "#9999ff", "block": "#ffcc99",
         "alert": "#cc6666", "text": "#ffcc99", "text2": "#9999cc", "success": "#99cc66",
         "deep": "#333366", "dim": "#666699",
     },
     "panels-blue": {
-        "name": "Starship Panels Blue", "style": "panels", "font": "Antonio.ttf",
+        "name": "Starship Panels Blue", "style": "panels", "font": "Antonio.ttf", "layout": "home",
         "primary": "#e8a33d", "frame1": "#5b7fc0", "frame2": "#9fb3d9", "block": "#8892a8",
         "alert": "#c95a2e", "text": "#d5e0f5", "text2": "#8892a8", "success": "#7fc29b",
         "deep": "#1e2a44", "dim": "#4a5670",
     },
     "bridge-1960s": {
-        "name": "Starship Bridge 1960s", "style": "bridge", "font": "Michroma-Regular.ttf",
+        "name": "Starship Bridge 1960s", "style": "bridge", "font": "Michroma-Regular.ttf", "layout": "home",
         "primary": "#f0b323", "frame1": "#d6372a", "frame2": "#2f6fdc", "block": "#2fa35a",
         "alert": "#d6372a", "text": "#f2e8cc", "text2": "#a59f8e", "success": "#2fa35a",
         "deep": "#2e2e38", "dim": "#4a4a55",
     },
     "legend": {
-        "name": "Legend", "style": "legend", "font": "NotoSerif-Bold.ttf", "layout": "carousel",
+        "name": "Legend", "style": "legend", "font": "NotoSerif-Bold.ttf", "layout": "home",
         "primary": "#e8c15a", "frame1": "#3f7d3a", "frame2": "#2c5a2e", "block": "#a8743a",
         "alert": "#b8432f", "text": "#f1e3b5", "text2": "#c2ae7e", "success": "#8fcc52",
         "deep": "#1d3320", "dim": "#55604a", "bg": "#0c1a0f",
+    },
+    "pocket": {
+        "name": "Pocket", "style": "pocket", "font": "kernel", "layout": "home",
+        "primary": "#f8c030", "frame1": "#e3402c", "frame2": "#3a6bc4", "block": "#59b7e8",
+        "alert": "#e3402c", "text": "#263248", "text2": "#66758c", "success": "#3ea84a",
+        "deep": "#dfe5ef", "dim": "#a8b0c0", "bg": "#f4f0e6",
     },
 }
 

@@ -33,7 +33,7 @@
 #include "images/nor_icon.h"
 #include "images/icon_FC.h"
 #include "images/icon_GB.h"
-#if !THEME_CAROUSEL     // the cover panel's pictures: carousel themes don't show it
+#if THEME_LIST          // the cover panel's pictures: only list themes show it
 #include "images/COVERPANEL.h"
 #include "images/NOCOVER.h"
 #include "images/COVERDIR.h"
@@ -73,7 +73,11 @@ u32 gl_norOffset;
 u16 gl_select_lang;
 u16 gl_engine_sel;
 
-u16 gl_show_Thumbnail;   // "Covers" on: narrow SD list with the cover panel (SELECT toggles)
+u16 gl_show_Thumbnail;
+// The home screen (home.c) hands a game to the launch code the way Recently played does
+#define HOME_PLAY 0xAA          // play_re: launch home_path
+static char home_path[256];
+static u8 home_files;           // 1: the folder browser is open (Files, from the home screen)   // "Covers" on: narrow SD list with the cover panel (SELECT toggles)
 
 u16 gl_ingame_RTC_open_status;
 
@@ -1483,7 +1487,7 @@ static u16 Swap_arrows(u16 k)
 	return out;
 }
 
-#if !THEME_CAROUSEL
+#if THEME_LIST
 // The panel's frame: the elbow is a picture (COVERPANEL, 112x41 at 128,20), the bar
 // below it is drawn here. Colours as tools/make_art.py draws them.
 static void Show_cover_frame(void)
@@ -1786,6 +1790,46 @@ re_showfile:
   updata=1;
   u32 key_L=0;
 	setRepeat(5,1);
+	play_re = 0xBB;   // a cancelled Recently-played launch must not stick to the next game picked
+#if THEME_HOME
+	if(!home_files)
+	{
+		u32 home_nor = 0;
+		switch(Home_screen(home_path, sizeof home_path, &home_nor))
+		{
+		case HOME_GAME:
+			page_num = SD_list;
+			play_re = HOME_PLAY;
+			goto home_launch;
+		case HOME_NOR:
+			page_num = NOR_list;
+			show_offset = 0;
+			file_select = home_nor;
+			goto home_launch;
+		case HOME_RECENT:
+			page_num = SD_list;
+			play_re = show_recently_play();
+			if(play_re == 0xBB) goto re_showfile;
+			page_mode = 0x1;
+			goto home_launch;
+		case HOME_THEMES:
+			Theme_picker();
+			Pictures_forget();
+			Carousel_forget();
+			goto re_showfile;
+		case HOME_SETTINGS:
+			page_num = SET_win;
+			break;
+		case HOME_HELP:
+			page_num = HELP;
+			break;
+		default:              // Files: the folder browser; B in its top folder comes back
+			home_files = 1;
+			page_num = SD_list;
+			break;
+		}
+	}
+#endif
 	
 	if(page_num==SD_list)
 	{
@@ -1798,7 +1842,7 @@ re_showfile:
 			VBlankIntrWait();
 			VBlankIntrWait();			
 			// covers on: the SD list is narrow, so long names scroll at that width
-			short_filename = (gl_show_Thumbnail && (page_num==SD_list));
+			short_filename = (gl_show_Thumbnail && THEME_LIST && (page_num==SD_list));
 			if(shift==0){
 				dwName =0;
 			}
@@ -1816,7 +1860,7 @@ re_showfile:
 #if THEME_CAROUSEL
 	    		Show_carousel(show_offset,file_select,1);
 #else
-	    		Show_ICON_filename(show_offset,file_select,gl_show_Thumbnail);
+	    		Show_ICON_filename(show_offset,file_select,gl_show_Thumbnail && THEME_LIST);
 #endif
 	    		    		
 	    	}
@@ -1863,14 +1907,14 @@ re_showfile:
 #if THEME_CAROUSEL
 	    		Show_carousel(show_offset,file_select,0);
 #else
-	    		Refresh_filename(show_offset,file_select,updata,gl_show_Thumbnail);
+	    		Refresh_filename(show_offset,file_select,updata,gl_show_Thumbnail && THEME_LIST);
 #endif
 	    		ClearWithBG((u16*)gImage_SD,185, 0, 30, 18, 1);
 	    	}
 	    	Show_game_num(file_select+show_offset+1,page_num );
 	  	}
 	  	
-#if !THEME_CAROUSEL
+#if THEME_LIST
 	  	if( updata && gl_show_Thumbnail && (page_num==SD_list) )
 			{
 				Show_cover_panel(show_offset, file_select);
@@ -2017,6 +2061,12 @@ re_showfile:
 						}												
 				    goto refind_file;
 			    }
+#if THEME_HOME
+					else {               // the top folder: back to the home screen
+						home_files = 0;
+						goto re_showfile;
+					}
+#endif
 		  	}
 			}
 			else if(keysdown & KEY_SELECT)
@@ -2099,6 +2149,7 @@ re_showfile:
 
 		}	//2
 
+home_launch:
 		continue_MENU = 0;
 		//press A, show boot MENU;
 		TCHAR *pfilename;
@@ -2112,10 +2163,11 @@ re_showfile:
 			}
 		}
 		else{		
-			u8 *p=strrchr(p_recently_play[play_re], '/');
+			u8 *rp = (play_re == HOME_PLAY) ? (u8*)home_path : p_recently_play[play_re];
+			u8 *p=strrchr(rp, '/');
 			strncpy(currentpath_temp, currentpath, 256);//old
 			memset(currentpath,00,256);
-			strncpy(currentpath, p_recently_play[play_re], p-p_recently_play[play_re]);
+			strncpy(currentpath, rp, p-rp);
 			if(currentpath[0]==0){
 				currentpath[0] = '/';
 			}			

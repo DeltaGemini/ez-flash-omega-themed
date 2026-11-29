@@ -19,6 +19,9 @@ SIZES = {
     "COVERPANEL": (112, 41),  # the cover panel's elbow, at (128,20) when covers are on
     "MENU": (128, 110), "NOCOVER": (80, 50), "COVERDIR": (80, 50),
     "THUMBDIR": (44, 44), "THUMBNONE": (44, 44),  # carousel themes: folder / no cover
+    # home themes (source/home.c): header, row labels (5 each), SYSTEM icons (5 each)
+    "HOMEHEAD": (240, 16), "HOMELABELS": (36, 70), "HOMELABELS2": (36, 60),
+    "HOMEICONS": (32, 160), "HOMEICONS2": (16, 80),
     "icons": (16, 42),  # three 16x14 icons stacked: folder, GBA file, other file
     "icon_GB": (16, 14), "icon_FC": (16, 14), "nor_icon": (16, 14),
 }

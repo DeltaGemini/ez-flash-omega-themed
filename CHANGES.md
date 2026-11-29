@@ -91,3 +91,23 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   `Pictures_forget` and `Carousel_forget` run when the folder is read again and after the theme
   picker.
 - Carousel themes leave out the cover panel and its pictures (about 25 KB): Legend is 1.37 MB.
+
+## Home screen and the card-wide library
+
+- `source/home.c` added: home themes (`THEME_HOME`) open on rows of covers (NOR from the cart,
+  the library's GBA, GB/GBC and NES rows, SYSTEM). `source/ezkernel.c` runs it where the browser
+  loop restarts (`re_showfile`), so every Back and cancelled menu returns to it, and does what
+  was picked with K1.10's own code: a game is launched by path through the Recently-played
+  branch (`HOME_PLAY`, `home_path`), a NOR game through the NOR list, Settings and Help as pages,
+  Files as the folder browser (B in its top folder returns home, `home_files`).
+- Fix: `play_re` is reset at `re_showfile`. K1.10 never reset it, so after cancelling a game
+  opened from Recently played, the next game picked in the list launched the recent one.
+- `tools/make_covers.py` writes one `/media/omega/library.pak` for the whole card (pictures in
+  five sizes, plus the home rows with each game's path and title) instead of a pack per folder;
+  `source/pictures.c` reads it (`Library_rows`, `Library_string`, `Pictures_load_hash`).
+  pReadCache's layout reworked for it (ezkernel.h).
+- `THEME_HOME`, `THEME_ROUND` and `THEME_LIST` added; the cover panel is for list themes only.
+- `tools/themes.py`: the Starship themes and Legend use the home layout; the Pocket theme added
+  (style "pocket", the kernel's own font). `tools/make_art.py` draws the home screen's header,
+  row labels and SYSTEM icons and the Pocket style; `tools/preview.py --home CARD` mocks up the
+  home screen from a card's library.

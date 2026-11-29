@@ -36,6 +36,7 @@ ART = _opt("--art", ROOT / "art")
 PALETTE = _opt("--palette", ROOT / "source" / "theme_palette.h")
 OUT = _opt("--out", ROOT / "preview")
 CAROUSEL = _opt("--carousel", None)
+HOME = _opt("--home", None)       # a card's root: the home screen from its library.pak
 
 
 def theme():
@@ -225,6 +226,112 @@ def carousel_screen(folder, sel):
     return im
 
 
+def home_screen(card, sel_row, sel_item, nor_names):
+    """What home.c draws, from the card's library (the NOR row from nor_names, as the PC can't
+    read the cart's NOR flash)."""
+    import make_covers as M
+    pics, lib_rows = M.read_library(card / M.LIBRARY)
+    games = {g[0]: g for _, gs in lib_rows for g in gs}
+    colours = {"NOR": C["SP_FRAME2"], "GBA": C["SP_PRIMARY"], "GB/GBC": C["SP_FRAME1"], "NES": C["SP_ALERT"], "SYSTEM": C["SP_BLOCK"]}
+    labels = ["NOR", "GBA", "GB/GBC", "NES", "SYSTEM"]
+    sysn = ["Recently played", "Themes", "Settings", "Help", "Files"]
+    nor = [(M.name_hash(n), n, M.title_of(Path(n))) for n in nor_names]
+    rows = [("NOR", nor)] + lib_rows + [("SYSTEM", [(None, None, s) for s in sysn])]
+    radius = int(re.search(r"THEME_ROUND\s+(\d+)", PALETTE.read_text()).group(1))
+    BIG, SLIM, BIG_H, SLIM_H = 64, 20, 81, 25
+    im = Image.new("RGB", (240, 160), C["SP_BG"])
+    im.paste(art("HOMEHEAD"), (0, 0))
+    lab_big, lab_slim = Image.open(ART / "HOMELABELS.png").convert("RGB"), Image.open(ART / "HOMELABELS2.png").convert("RGB")
+    ic_big, ic_slim = Image.open(ART / "HOMEICONS.png").convert("RGB"), Image.open(ART / "HOMEICONS2.png").convert("RGB")
+    from PIL import ImageDraw
+    d = ImageDraw.Draw(im)
+
+    def keyed(src, box, at):
+        part = src.crop(box)
+        mask = Image.eval(part.convert("RGB"), lambda v: v).point(lambda v: 255)
+        px = part.load()
+        m = Image.new("L", part.size, 255)
+        mp = m.load()
+        for y in range(part.height):
+            for x in range(part.width):
+                if tuple(v >> 3 for v in px[x, y]) == tuple(v >> 3 for v in KEY):
+                    mp[x, y] = 0
+        im.paste(part, at, m)
+
+    def frame(x, y, s):
+        d.rectangle((x, y, x + s - 1, y + s - 1), fill=C["SP_DEEP"], outline=C["SP_BLOCK"])
+
+    top = max(0, sel_row - 1)
+    y = 17
+    for r in range(top, len(rows)):
+        if y >= 160:
+            break
+        name, gs = rows[r]
+        big = r == sel_row
+        col = colours.get(name, C["SP_FRAME1"])
+        li = labels.index(name) if name in labels else None
+        if big:
+            d.rounded_rectangle((0, y, 40, y + BIG_H - 2), radius=radius, fill=col, corners=(True, False, False, True)) if radius else d.rectangle((0, y, 40, y + BIG_H - 2), fill=col)
+            if li is not None:
+                keyed(lab_big, (0, li * 14, 36, li * 14 + 14), (3, y + 3))
+            if name != "SYSTEM":
+                n = str(len(gs))
+                text(im, n, 38 - len(n) * 6, y + BIG_H - 15, C["SP_BLACK"])
+            if name == "NOR":
+                d.rectangle((8, y + BIG_H - 22, 36, y + BIG_H - 19), fill=C["SP_BLACK"])
+                d.rectangle((8, y + BIG_H - 22, 8 + 29 * 46 // 64, y + BIG_H - 19), fill=C["SP_TEXT"])
+            sel = sel_item
+            first = max(0, sel - 1)
+            for k in range(4):
+                i = first + k
+                x = 46 + k * 68
+                if i >= len(gs) or x >= 240:
+                    break
+                if i == sel:
+                    d.rectangle((x - 2, y, x + BIG + 1, y + BIG + 3), fill=C["SP_PRIMARY"])
+                h = gs[i][0]
+                if name == "SYSTEM":
+                    frame(x, y + 2, BIG)
+                    keyed(ic_big, (0, i * 32, 32, i * 32 + 32), (x + 16, y + 18))
+                elif h in pics and pics[h][3]:
+                    im.paste(read_pic(pics[h][3]).convert("RGB"), (x, y + 2))
+                else:
+                    frame(x, y + 2, BIG)
+                    words, line, lines = gs[i][2].split(), "", []
+                    for w_ in words:
+                        if len(line) + len(w_) + (1 if line else 0) <= 10:
+                            line = (line + " " + w_).strip()
+                        else:
+                            lines.append(line); line = w_[:10]
+                    lines.append(line)
+                    for l, ln in enumerate(lines[:4]):
+                        text(im, ln, x + (BIG - len(ln) * 6) // 2, y + 8 + l * 13, C["SP_TEXT"])
+            if gs:
+                text(im, gs[sel][2][:32], 46, y + BIG + 5, C["SP_TEXT"])
+            y += BIG_H + 1
+        else:
+            d.rectangle((0, y + 2, 3, y + SLIM_H - 3), fill=col)
+            if li is not None:
+                im.paste(lab_slim.crop((0, li * 12, 36, li * 12 + 12)), (3, y + 4))
+            if name == "NOR":
+                d.rectangle((10, y + 18, 38, y + 20), fill=C["SP_DEEP"])
+                d.rectangle((10, y + 18, 10 + 29 * 46 // 64, y + 20), fill=col)
+            for k, g in enumerate(gs[:9]):
+                x = 46 + k * 24
+                if name == "SYSTEM":
+                    d.rectangle((x, y + 3, x + 19, y + 22), fill=C["SP_DEEP"])
+                    keyed(ic_slim, (0, k * 16, 16, k * 16 + 16), (x + 2, y + 5))
+                elif g[0] in pics and pics[g[0]][4]:
+                    im.paste(read_pic(pics[g[0]][4]).convert("RGB"), (x, y + 3))
+                else:
+                    frame(x, y + 3, SLIM)
+            y += SLIM_H + 1
+    name, gs = rows[sel_row]
+    msg = (f"18M FREE  " if name == "NOR" else "") + f"{name} {sel_item + 1:02d}/{len(gs):02d}"
+    text(im, msg, 238 - len(msg) * 6, 1, C["SP_TEXT2"])
+    return im.crop((0, 0, 240, 160))
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     shots = {}
@@ -263,6 +370,11 @@ def main():
         picks = [names.index(n) for n in names if n.startswith(("Advance Wars.", "Batman", "Pokemon - Lazarus"))]
         for k, s in enumerate(picks[:3] or [0]):
             shots[f"carousel{k}"] = carousel_screen(CAROUSEL, s)
+    if HOME:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        nor = ["Golden Sun.gba", "Advance Wars.gba", "Metroid Fusion (U) [!].gba"]
+        for k, (r, i) in enumerate([(1, 6), (0, 0), (2, 3), (3, 1)]):
+            shots[f"home{k}"] = home_screen(HOME, r, i, nor)
     for n, im in shots.items():
         im.save(OUT / f"{n}.png")
     cols, s = 2, 2

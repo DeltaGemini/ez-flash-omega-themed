@@ -1,31 +1,40 @@
 #!/usr/bin/env python3
-"""Make the kernel's picture files on an SD card from the art already on it.
+"""Make the kernel's game library file on an SD card from the ROMs and art already on it.
 
-For every folder of ROMs (.gba .gb .gbc .nes) on the card, writes one file,
-<folder>/media/omega/pictures.pak, holding for each ROM:
-  a 100x100 cover    beside the list (list themes, covers on)
-  a 44x44 cover      the carousel's strip (carousel themes)
-  a 160x60 logo      the middle of the carousel; magenta is see-through
-One file, read by position, because finding a file by name among hundreds of long names is
-slow on the GBA: the kernel opens the pack once per folder and keeps its index.
+Writes one file, /media/omega/library.pak, for the whole card. It holds:
+  pictures for every ROM (.gba .gb .gbc .nes), from whatever art it has:
+    a 100x100 cover   beside the list (list themes, covers on)
+    a 44x44 cover     the carousel's strip (carousel themes)
+    a 160x60 logo     the middle of the carousel; magenta is see-through
+    a 64x64 cover     the home screen's selected row
+    a 20x20 cover     the home screen's other rows
+  the home screen's rows: GBA, GB/GBC and NES (only rows that have games), each game with
+    its path on the card and its title (the file name without "(USA, Europe)"-style tags),
+    in title order. A game in more than one folder appears once, from its system's own folder.
+One file, read by position, because finding files by name among hundreds of long names is
+slow on the GBA: the kernel opens it once and keeps its index.
 
 Where art is looked for, first match wins:
   covers  <ROM's folder>/media/box2d/, then box2dfront/
   logos   <ROM's folder>/media/wheel/
   then the same in each folder above the ROM's. Art named exactly like the ROM wins; failing
-  that, art whose name matches with the "(USA, Europe)"-style tags taken off both.
+  that, art whose name matches with the tags taken off both.
 
-The pack (all numbers little-endian):
-  b"RMPK", u16 version (1), u16 count
-  count entries, sorted by hash: u32 hash, then u32 offsets of the cover, small cover and logo
-    (0: none). hash is 32-bit FNV-1a of the ROM's file name, extension included, as the kernel
-    sees it: in code page 936 (GBK), characters it can't hold as "?".
-  the pictures, each b"RMCV", width and height (u16), then the pixels as 15-bit GBA colour
-    (x1b5g5r5), row by row; fitted keeping their shape, covers on black, logos on magenta.
+The file (all numbers little-endian; names and paths in code page 936, GBK, as the kernel
+sees them, characters it can't hold as "?"):
+  b"RMLB", u16 version (2), u16 pictures, u16 rows, u16 games, u32 0
+  pictures x 24 bytes, sorted by hash: u32 hash, u32 offsets of the 100x100 cover, 44x44
+    cover, logo, 64x64 cover and 20x20 cover (0: none). hash: 32-bit FNV-1a of the ROM's file
+    name, extension included, first 99 bytes (what the kernel keeps).
+  rows x 16 bytes: char label[8] (NUL-padded), u16 first game, u16 games, u32 0
+  games x 12 bytes: u32 hash (as above), u32 offset of its path, u32 offset of its title
+  NUL-terminated strings, then the pictures: each b"RMCV", width and height (u16), then the
+    pixels as 15-bit GBA colour (x1b5g5r5), row by row; fitted keeping their shape, covers on
+    black, logos on magenta.
 
-Writes only media/omega/pictures.pak files. A pack is remade only when a ROM or its art is
-newer than it (or --force). --remove-old deletes the separate .cov, .cvs and .whl files that
-earlier versions of this tool wrote into media/omega/ (nothing else).
+Writes only /media/omega/library.pak, and only when a ROM or art is newer than it, or ROMs
+were added or removed (or --force). --remove-old deletes picture files earlier versions wrote
+into media/omega/ folders (.cov, .cvs, .whl and per-folder pictures.pak), nothing else.
 
 Usage: tools/make_covers.py CARD_ROOT [--dry-run] [--force] [--remove-old]
 """
@@ -41,15 +50,22 @@ ROM_EXTS = {".gba", ".gb", ".gbc", ".nes"}
 ART_EXTS = (".png", ".jpg", ".jpeg")
 SKIP_DIRS = {"media", "system", "themes", "system volume information"}
 KEY_555 = 31 | (31 << 10)  # magenta: see-through in logos
-PACK = "pictures.pak"
-MAX_ENTRIES = 576            # what the kernel's index space holds (RC_INDEX in ezkernel.h)
+LIBRARY = Path("media") / "omega" / "library.pak"
+MAX_PICTURES = 512           # what the kernel's index space holds (RC_INDEX in ezkernel.h)
+MAX_GAMES = 512
+MAX_PATH = 250               # the kernel's path buffer is 256 bytes
 
+COVERS, LOGOS = ("box2d", "box2dfront"), ("wheel",)
 # the pictures, in the order of an entry's offsets: art folders, size, see-through background
 KINDS = [
-    (("box2d", "box2dfront"), (100, 100), False),
-    (("box2d", "box2dfront"), (44, 44), False),
-    (("wheel",), (160, 60), True),
+    (COVERS, (100, 100), False),
+    (COVERS, (44, 44), False),
+    (LOGOS, (160, 60), True),
+    (COVERS, (64, 64), False),
+    (COVERS, (20, 20), False),
 ]
+# home rows: label, extensions, the folder name a game "belongs" in
+ROWS = [("GBA", {".gba"}, "gba"), ("GB/GBC", {".gb", ".gbc"}, ("gb", "gbc")), ("NES", {".nes"}, "nes")]
 
 
 def fnv1a(data: bytes) -> int:
@@ -59,50 +75,20 @@ def fnv1a(data: bytes) -> int:
     return h
 
 
+def gbk(s: str) -> bytes:
+    return s.encode("gbk", errors="replace")
+
+
 def name_hash(filename: str) -> int:
-    # the kernel keeps the first 99 bytes of a name (FM_FILE_FS.filename)
-    return fnv1a(filename.encode("gbk", errors="replace")[:99])
-
-
-def build_pack(entries):
-    """entries: [(filename, [art path or None per kind])] -> the pack's bytes"""
-    rows = sorted(((name_hash(f), arts) for f, arts in entries), key=lambda r: r[0])
-    data = bytearray()
-    base = 8 + 16 * len(rows)
-    index = bytearray()
-    for h, arts in rows:
-        offs = []
-        for art, (subdirs, size, keyed) in zip(arts, KINDS):
-            if art is None:
-                offs.append(0)
-                continue
-            offs.append(base + len(data))
-            data += encode(art, size, keyed)
-        index += struct.pack("<IIII", h, *offs)
-    return b"RMPK" + struct.pack("<HH", 1, len(rows)) + bytes(index) + bytes(data)
-
-
-def read_pack(path: Path):
-    """{hash: [picture bytes or None per kind]}: for checking and previews"""
-    d = path.read_bytes()
-    assert d[:4] == b"RMPK", f"{path}: not a pack"
-    n = struct.unpack_from("<H", d, 6)[0]
-    out = {}
-    for i in range(n):
-        h, *offs = struct.unpack_from("<IIII", d, 8 + 16 * i)
-        pics = []
-        for off in offs:
-            if not off:
-                pics.append(None)
-                continue
-            w, hh = struct.unpack_from("<HH", d, off + 4)
-            pics.append(d[off:off + 8 + w * hh * 2])
-        out[h] = pics
-    return out
+    return fnv1a(gbk(filename)[:99])
 
 
 def strip_tags(name: str) -> str:
-    return re.sub(r"\s*[\(\[][^\)\]]*[\)\]]", "", name).strip().lower()
+    return re.sub(r"\s*[\(\[][^\)\]]*[\)\]]", "", name).strip()
+
+
+def title_of(rom: Path) -> str:
+    return strip_tags(rom.stem) or rom.stem
 
 
 class ArtIndex:
@@ -117,10 +103,10 @@ class ArtIndex:
             for p in sorted(d.iterdir()):
                 if p.suffix.lower() in ART_EXTS and p.is_file():
                     self.exact.setdefault(p.stem, p)
-                    self.loose.setdefault(strip_tags(p.stem), p)
+                    self.loose.setdefault(strip_tags(p.stem).lower(), p)
 
     def find(self, stem):
-        return self.exact.get(stem) or self.loose.get(strip_tags(stem))
+        return self.exact.get(stem) or self.loose.get(strip_tags(stem).lower())
 
 
 def q(v):
@@ -155,13 +141,79 @@ def encode(src: Path, size, keyed) -> bytes:
     return bytes(out)
 
 
+def build_library(pictures, rows):
+    """pictures: {hash: [art path or None per kind]}; rows: [(label, [(hash, path, title)])]"""
+    games = [g for _, gs in rows for g in gs]
+    pic_rows = sorted(pictures.items())
+    head = 16
+    index_size = 24 * len(pic_rows) + 16 * len(rows) + 12 * len(games)
+    strings = bytearray()
+
+    def string(s):
+        off = head + index_size + len(strings)
+        strings.extend(gbk(s) + b"\0")
+        return off
+
+    game_bytes = bytearray()
+    row_bytes = bytearray()
+    first = 0
+    for label, gs in rows:
+        row_bytes += gbk(label)[:7].ljust(8, b"\0") + struct.pack("<HHI", first, len(gs), 0)
+        for h, path, title in gs:
+            game_bytes += struct.pack("<III", h, string(path), string(title))
+        first += len(gs)
+    while len(strings) % 4:
+        strings.append(0)
+    data = bytearray()
+    base = head + index_size + len(strings)
+    pic_index = bytearray()
+    for h, arts in pic_rows:
+        offs = []
+        for art, (_, size, keyed) in zip(arts, KINDS):
+            if art is None:
+                offs.append(0)
+                continue
+            offs.append(base + len(data))
+            data += encode(art, size, keyed)
+        pic_index += struct.pack("<IIIIII", h, *offs)
+    header = b"RMLB" + struct.pack("<HHHHI", 2, len(pic_rows), len(rows), len(games), 0)
+    return header + bytes(pic_index) + bytes(row_bytes) + bytes(game_bytes) + bytes(strings) + bytes(data)
+
+
+def read_library(path: Path):
+    """(pictures {hash: [bytes or None per kind]}, rows [(label, [(hash, path, title)])])"""
+    d = path.read_bytes()
+    assert d[:4] == b"RMLB", f"{path}: not a library file"
+    _, npic, nrow, ngame, _ = struct.unpack_from("<HHHHI", d, 4)
+    cstr = lambda off: d[off:d.index(b"\0", off)].decode("gbk", errors="replace")
+    pics = {}
+    p = 16
+    for _ in range(npic):
+        h, *offs = struct.unpack_from("<IIIIII", d, p)
+        p += 24
+        pics[h] = [d[o:o + 8 + struct.unpack_from("<H", d, o + 4)[0] * struct.unpack_from("<H", d, o + 6)[0] * 2]
+                   if o else None for o in offs]
+    rows_raw = []
+    for _ in range(nrow):
+        label = d[p:p + 8].rstrip(b"\0").decode("gbk")
+        first, count = struct.unpack_from("<HH", d, p + 8)
+        rows_raw.append((label, first, count))
+        p += 16
+    games = []
+    for _ in range(ngame):
+        h, po, to = struct.unpack_from("<III", d, p)
+        games.append((h, cstr(po), cstr(to)))
+        p += 12
+    return pics, [(label, games[f:f + c]) for label, f, c in rows_raw]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("card", type=Path, help="the SD card's root folder")
     ap.add_argument("--dry-run", action="store_true", help="report what would be made, write nothing")
-    ap.add_argument("--force", action="store_true", help="remake packs that are up to date")
+    ap.add_argument("--force", action="store_true", help="remake the library even if up to date")
     ap.add_argument("--remove-old", action="store_true",
-                    help="delete the separate .cov/.cvs/.whl files earlier versions wrote")
+                    help="delete picture files earlier versions wrote into media/omega folders")
     a = ap.parse_args()
     root = a.card.resolve()
     if not root.is_dir():
@@ -180,69 +232,88 @@ def main():
                 return art
             folder = folder.parent
 
-    folders = {}
+    roms = []
     for p in sorted(root.rglob("*")):
         rel = p.relative_to(root)
         if any(part.lower() in SKIP_DIRS for part in rel.parts[:-1]):
             continue
         if p.is_file() and p.suffix.lower() in ROM_EXTS:
-            folders.setdefault(p.parent, []).append(p)
+            roms.append(p)
 
-    made = fresh = 0
-    no_cover, no_logo, unreadable_names = [], [], []
-    for folder, roms in folders.items():
-        entries, newest = [], 0.0
+    pictures, newest = {}, 0.0
+    no_cover, no_logo, problems = [], [], []
+    rows = []
+    for label, exts, home in ROWS:
+        chosen = {}
         for rom in roms:
-            try:  # the kernel sees names in code page 936 (GBK)
+            if rom.suffix.lower() not in exts:
+                continue
+            rel = rom.relative_to(root)
+            path = "/" + rel.as_posix()
+            try:
                 rom.name.encode("gbk")
             except UnicodeEncodeError:
-                unreadable_names.append(rom.relative_to(root))
-            arts = [find_art(rom, subdirs) for subdirs, _, _ in KINDS]
-            if arts[0] is None:
-                no_cover.append(rom.relative_to(root))
-            if arts[2] is None:
-                no_logo.append(rom.relative_to(root))
-            if any(arts):
-                entries.append((rom.name, arts))
-            newest = max([newest, rom.stat().st_mtime] + [x.stat().st_mtime for x in arts if x])
-        hashes = [name_hash(f) for f, _ in entries]
-        if len(set(hashes)) != len(hashes):
-            sys.exit(f"{folder}: two ROM names give the same hash; rename one")
-        if len(entries) > MAX_ENTRIES:
-            sys.exit(f"{folder}: {len(entries)} ROMs with art; the kernel holds {MAX_ENTRIES} per folder")
-        out = folder / "media" / "omega" / PACK
-        if not entries:
-            continue
-        if out.exists() and not a.force and out.stat().st_mtime >= newest:
-            fresh += 1
-            continue
+                problems.append(f"name has characters the kernel can't show: {rel}")
+            if len(gbk(path)) > MAX_PATH:
+                problems.append(f"path too long for the kernel, left out: {rel}")
+                continue
+            title = title_of(rom)
+            own = rel.parts[0].lower() in ((home,) if isinstance(home, str) else home)
+            key = title.lower()
+            if key in chosen and not (own and not chosen[key][3]):
+                continue              # already have it (from its own folder, or first found)
+            chosen[key] = (name_hash(rom.name), path, title, own, rom)
+        games = sorted(chosen.values(), key=lambda g: g[2].lower())
+        for h, path, title, own, rom in games:
+            if h not in pictures:
+                arts = [find_art(rom, subdirs) for subdirs, _, _ in KINDS]
+                pictures[h] = arts
+                newest = max([newest, rom.stat().st_mtime] + [x.stat().st_mtime for x in arts if x])
+                if arts[0] is None:
+                    no_cover.append(rom.relative_to(root))
+                if arts[2] is None:
+                    no_logo.append(rom.relative_to(root))
+        if games:
+            rows.append((label, [(h, path, title) for h, path, title, _, _ in games]))
+    pictures = {h: arts for h, arts in pictures.items() if any(arts)}
+    ngames = sum(len(g) for _, g in rows)
+    if len(pictures) > MAX_PICTURES or ngames > MAX_GAMES:
+        sys.exit(f"{ngames} games, {len(pictures)} with art: the kernel holds {MAX_GAMES} and {MAX_PICTURES}")
+
+    out = root / LIBRARY
+    manifest = out.with_suffix(".lst")        # the game list last written, to notice changes
+    listing = "\n".join(f"{label}\t{p}" for label, gs in rows for _, p, _ in gs)
+    current = out.exists() and manifest.exists() and manifest.read_text() == listing
+    made = False
+    if a.force or not current or out.stat().st_mtime < newest:
         if not a.dry_run:
             out.parent.mkdir(parents=True, exist_ok=True)
             tmp = out.with_suffix(".tmp")
-            tmp.write_bytes(build_pack(entries))
+            tmp.write_bytes(build_library(pictures, rows))
             tmp.replace(out)
-        made += 1
+            manifest.write_text(listing)
+        made = True
 
     removed = 0
     if a.remove_old:
-        for folder in folders:
-            omega = folder / "media" / "omega"
-            if omega.is_dir():
+        for omega in root.rglob("omega"):
+            if omega.is_dir() and omega.parent.name.lower() == "media":
                 for f in omega.iterdir():
-                    if f.is_file() and f.suffix.lower() in (".cov", ".cvs", ".whl"):
+                    if f.is_file() and (f.suffix.lower() in (".cov", ".cvs", ".whl") or f.name == "pictures.pak"):
                         if not a.dry_run:
                             f.unlink()
                         removed += 1
 
-    verb = "would make" if a.dry_run else "made"
-    total = sum(len(r) for r in folders.values())
-    print(f"{total} ROMs in {len(folders)} folders: {verb} {made} packs, {fresh} up to date"
+    verb = ("would make" if a.dry_run else "made") if made else "up to date:"
+    print(f"{len(roms)} ROMs -> {ngames} games in rows "
+          + ", ".join(f"{label} {len(g)}" for label, g in rows)
+          + f"; {verb} {LIBRARY}"
           + (f"; {'would remove' if a.dry_run else 'removed'} {removed} old picture files" if a.remove_old else ""))
     print(f"  without box art: {len(no_cover)}; without a logo: {len(no_logo)}")
     for m in no_cover:
         print(f"  no box art: {m}")
-    for m in unreadable_names:
-        print(f"  name has characters the kernel can't show (pictures may not load): {m}")
+    for m in problems:
+        print(f"  {m}")
 
 
 if __name__ == "__main__":
