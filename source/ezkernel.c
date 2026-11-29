@@ -736,7 +736,7 @@ u32  get_count(void)
 	u32 res;
 	u32 count=0;
 	u8 buf[512];	
-	res = f_open(&gfile,"/SAVER/Recently play.txt", FA_READ);	
+	res = f_open(&gfile,"/SYSTEM/SAVER/Recently play.txt", FA_READ);	
 	if(res == FR_OK)//have a play file
 	{
 		f_lseek(&gfile, 0x0);
@@ -835,7 +835,7 @@ void Make_recently_play_file(TCHAR* path,TCHAR* gamefilename)
 	int get=1;
 	u8 buf[512];	
 	
-	//res=f_chdir("/SAVER");
+	//res=f_chdir("/SYSTEM/SAVER");
 	//is in SAVER
 	count = get_count();
 		
@@ -2404,8 +2404,8 @@ home_launch:
 			}
 		}	
 				
-		res = f_mkdir("/SAVER");
-		res=f_chdir("/SAVER");
+		f_mkdir("/SYSTEM"); res = f_mkdir("/SYSTEM/SAVER");
+		res=f_chdir("/SYSTEM/SAVER");
 		if(res != FR_OK){
 			error_num = 2;
 			Show_error_num(error_num);

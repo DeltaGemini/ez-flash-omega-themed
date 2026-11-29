@@ -125,3 +125,12 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   than the library: copied art keeps its old date, so new covers were missed.
 - Fix (`Split_title`): titles break at the last space that fits (it only looked near the end of
   the line, so "Final Fantasy" became "Final Fant / asy" on the no-cover tiles).
+
+## Saves and other files under /SYSTEM
+
+- Saves (`.sav`, `.esv`, `.mde`), real-time saves (`.rts`), cheats, patches and the
+  Recently-played list now live under `/SYSTEM` (`/SYSTEM/SAVER`, `/SYSTEM/RTS`,
+  `/SYSTEM/CHEAT`, `/SYSTEM/PATCH`), where the DS Style kernels keep them, instead of K1.10's
+  `/SAVER`, `/RTS`, `/CHEAT` and `/PATCH` at the card's root. Every kernel on the card then
+  shares one set of saves. Before this, games started without their saves on a card set up by
+  DS Style (the kernel made new blank ones in `/SAVER`). `/SYSTEM` is created if missing.
