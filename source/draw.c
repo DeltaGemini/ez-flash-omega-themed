@@ -79,7 +79,7 @@ void IWRAM_CODE DrawPic(u16 *GFX, u16 x, u16 y, u16 w, u16 h, u8 isTrans, u16 tc
 	else
 	{
 		for(yi=y; yi < hh; yi++)
-			dmaCopy(GFX+(yi-y)*w,p+yi*240+x,w*2); 
+			dmaCopy(GFX+(yi-y)*w,p+yi*240+x,ww*2);   // only what is on screen: past the edge would wrap onto the next line
 	}
 }
 //---------------------------------------------------------------------------------

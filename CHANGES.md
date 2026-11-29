@@ -111,3 +111,6 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   (style "pocket", the kernel's own font). `tools/make_art.py` draws the home screen's header,
   row labels and SYSTEM icons and the Pocket style; `tools/preview.py --home CARD` mocks up the
   home screen from a card's library.
+- Fix (`source/draw.c`): `DrawPic` copied a picture's whole width even when part of it was off
+  the right edge, so the rest wrapped onto the left of the next line (stock screens never draw
+  past the edge; the home screen's covers do).
