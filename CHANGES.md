@@ -114,3 +114,5 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
 - Fix (`source/draw.c`): `DrawPic` copied a picture's whole width even when part of it was off
   the right edge, so the rest wrapped onto the left of the next line (stock screens never draw
   past the edge; the home screen's covers do).
+- The RetroManager name is no longer shown: the home screen's header has a small plain shape
+  in its place, and each splash screen is titled with the theme's name.

@@ -303,9 +303,9 @@ def splash():
     d.rectangle((0, 95, 33, 117), fill=BLOCK)
     label(d, (31, 78), "K1.10", 10, max_w=28)
     label(d, (31, 115), "OMEGA", 10, max_w=28)
-    label(d, (W - 4, 10), THEME["name"].upper(), 10, max_w=190)
-    label(d, (W - 4, H - 2), "EZ-FLASH OMEGA KERNEL", 10, max_w=190)
-    label(d, (44, 80), "RETROMANAGER", 30, fill=PRIMARY, anchor="ls", max_w=W - 50)
+    label(d, (W - 4, 10), "EZ-FLASH OMEGA", 10, max_w=190)
+    label(d, (W - 4, H - 2), "K1.10 KERNEL", 10, max_w=190)
+    label(d, (44, 80), THEME["name"].upper(), 30, fill=PRIMARY, anchor="ls", max_w=W - 50)
     label(d, (47, 104), "GAME LIBRARY", 17, fill=FRAME1, anchor="ls", weight=400, max_w=W - 54)
     return im
 
@@ -348,11 +348,11 @@ def legend_splash():
     im = glow(W, H, mix(FRAME2, BG, 0.2), BG, ry=110)
     d = ImageDraw.Draw(im)
     gold_frame(d, (4, 4, W - 5, H - 5))
-    label(d, (W // 2, 70), "RETROMANAGER", 26, fill=PRIMARY, anchor="ms", max_w=W - 30)
+    label(d, (W // 2, 70), THEME["name"].upper(), 26, fill=PRIMARY, anchor="ms", max_w=W - 30)
     d.line((40, 82, W - 41, 82), fill=BLOCK)
     diamond(d, W // 2, 82, 4, PRIMARY)
     label(d, (W // 2, 106), "GAME LIBRARY", 13, fill=TEXT, anchor="ms", max_w=W - 40)
-    label(d, (W // 2, H - 14), "EZ-FLASH OMEGA  ·  " + THEME["name"].upper(), 8, fill=TEXT2,
+    label(d, (W // 2, H - 14), "EZ-FLASH OMEGA", 8, fill=TEXT2,
           anchor="ms", max_w=W - 30)
     return im
 
@@ -407,8 +407,8 @@ def pocket_splash():
     d.rectangle((0, 112, W - 1, H - 1), fill=BG)
     d.rounded_rectangle((6, 108, W - 7, H - 6), radius=5, fill=(255, 255, 255), outline=TEXT, width=2)
     d.rounded_rectangle((9, 111, W - 10, H - 9), radius=3, outline=FRAME2)
-    kernel_text(im, (16, 132), "RETROMANAGER", TEXT, "ls", scale=2)
-    kernel_text(im, (16, 147), "GAME LIBRARY  " + THEME["name"].upper(), TEXT2, "ls")
+    kernel_text(im, (16, 132), THEME["name"].upper(), TEXT, "ls", scale=2)
+    kernel_text(im, (16, 147), "GAME LIBRARY", TEXT2, "ls")
     d.polygon([(W - 22, 140), (W - 14, 140), (W - 18, 145)], fill=FRAME1)   # the "more" arrow
     return im
 
@@ -428,15 +428,15 @@ def home_head():
     """The home screen's header, 240x16; home.c writes the row and position on the right."""
     im = Image.new("RGB", (W, 16), BG)
     d = ImageDraw.Draw(im)
+    # a small plain shape at the left: no name
     if legend():
-        d.rectangle((0, 0, 70, 12), fill=FRAME2, outline=PRIMARY)
-        label(d, (35, 10), "RETROMANAGER", 9, fill=PRIMARY, anchor="ms", max_w=66)
+        d.line((2, 6, 26, 6), fill=BLOCK)
+        diamond(d, 14, 6, 5, PRIMARY)
     elif pocket():
-        d.rounded_rectangle((0, 0, 82, 12), radius=4, fill=FRAME1, outline=TEXT)
-        kernel_text(im, (41, 11), "RETROMANAGER", (255, 255, 255), "ms")
+        d.rounded_rectangle((0, 0, 24, 12), radius=4, fill=FRAME1, outline=TEXT)
     else:
-        pill(d, (0, 0, 60, 12), FRAME1, left=True, right=False)
-        label(d, (58, 11), "RETROMANAGER", 9, max_w=54)
+        pill(d, (0, 0, 30, 12), FRAME1, left=True, right=False)
+        d.rectangle((33, 0, 38, 12), fill=BLOCK)
     header_rule(d, 14, 15, FRAME1)
     return im
 
