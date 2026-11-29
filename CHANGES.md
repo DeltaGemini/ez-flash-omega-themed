@@ -57,3 +57,21 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   header; `tools/preview.py` takes `--art`, `--palette`, `--out`; `./build.sh themes` builds
   every theme into `themes/`. Michroma font added to `art/fonts`.
 - `art/RECENTLY.png` no longer has the "HISTORY" label, as the theme picker uses it too.
+
+## Carousel and the Legend theme
+
+- `source/carousel.c` added: carousel themes (`THEME_CAROUSEL`) show the SD list as the selected
+  item's wheel logo (`.whl`, drawn see-through) or its name at twice the font size, its system
+  and size, and a strip of five 44x44 covers (`.cvs`) with the selected one framed. A five-slot
+  cache in pReadCache means a step reads one cover. `source/ezkernel.c` calls it instead of the
+  list, skips the cover panel and name scroller, and swaps left/right with up/down while in the
+  SD list (`Swap_arrows`).
+- `source/ezkernel.c`: `Load_pic` (any make_covers.py picture), `Clean_title`, `Split_title`,
+  `System_label` and `Copy_text` shared through `ezkernel.h`. Folders named `media` are hidden
+  from the SD browser. pReadCache's use while browsing is documented in `ezkernel.h`.
+- `SP_BG` (background colour) and `THEME_CAROUSEL` added to the generated palette; the theme
+  picker clears to `SP_BG`.
+- `tools/themes.py`: the Legend theme (style "legend", layout "carousel") and the `layout` and
+  `bg` settings. `tools/make_art.py`: the legend style, the carousel's SD background and the
+  `THUMBDIR`/`THUMBNONE` tiles. `tools/make_covers.py` also makes `.cvs` and `.whl` files.
+  `tools/preview.py --carousel FOLDER` mocks up the carousel. Noto Serif Bold added to `art/fonts`.

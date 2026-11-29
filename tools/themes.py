@@ -13,9 +13,14 @@ kernel (source/theme_palette.h, written by make_art.py):
   success   "done", cheats that are on
   deep      dark fills: menu buttons, the cheat window
   dim       the "other file" icon
+  bg        the background behind lists and messages (black unless given)
 
-style is "panels" (round ends and elbows, Antonio) or "bridge" (square, chunky, Michroma,
-a striped rule under the header).
+style is "panels" (round ends and elbows, Antonio), "bridge" (square, chunky, Michroma,
+a striped rule under the header) or "legend" (gold-trimmed boxes on forest green, a serif).
+
+layout is "list" (the SD list, with the cover panel when covers are on; the default) or
+"carousel" (the selected game's logo or name in the middle, a strip of covers along the
+bottom, left/right to move: source/carousel.c).
 """
 
 THEMES = {
@@ -36,6 +41,12 @@ THEMES = {
         "primary": "#f0b323", "frame1": "#d6372a", "frame2": "#2f6fdc", "block": "#2fa35a",
         "alert": "#d6372a", "text": "#f2e8cc", "text2": "#a59f8e", "success": "#2fa35a",
         "deep": "#2e2e38", "dim": "#4a4a55",
+    },
+    "legend": {
+        "name": "Legend", "style": "legend", "font": "NotoSerif-Bold.ttf", "layout": "carousel",
+        "primary": "#e8c15a", "frame1": "#3f7d3a", "frame2": "#2c5a2e", "block": "#a8743a",
+        "alert": "#b8432f", "text": "#f1e3b5", "text2": "#c2ae7e", "success": "#8fcc52",
+        "deep": "#1d3320", "dim": "#55604a", "bg": "#0c1a0f",
     },
 }
 

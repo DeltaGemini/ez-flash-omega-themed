@@ -9,7 +9,10 @@ It is an approximation of what the kernel draws, not an emulator.
 With covers on, the SD list is shown beside a cover panel. Pass .cov files (made by
 tools/make_covers.py) to see real covers there; without them the no-cover picture shows.
 
-Usage: tools/preview.py [--art DIR --palette FILE --out DIR] [cover.cov ...]
+For carousel themes, --carousel FOLDER (a ROM folder on the card, made by make_covers.py)
+draws the carousel with that folder's ROMs, logos and small covers.
+
+Usage: tools/preview.py [--art DIR --palette FILE --out DIR] [--carousel FOLDER] [cover.cov ...]
        (another theme: draw it with make_art.py --art/--header first)
 """
 import struct
@@ -32,6 +35,7 @@ def _opt(name, default):
 ART = _opt("--art", ROOT / "art")
 PALETTE = _opt("--palette", ROOT / "source" / "theme_palette.h")
 OUT = _opt("--out", ROOT / "preview")
+CAROUSEL = _opt("--carousel", None)
 
 
 def theme():
@@ -168,6 +172,56 @@ def covers_screen(rows, select, cover=None, title=None, label="GBA", size="8M", 
     return im
 
 
+def read_pic(path, key=None):
+    """A make_covers.py picture as RGBA; with key, that 15-bit value is see-through."""
+    d = Path(path).read_bytes()
+    w, h = struct.unpack_from("<HH", d, 4)
+    im = Image.new("RGBA", (w, h))
+    px = im.load()
+    for i in range(w * h):
+        v = struct.unpack_from("<H", d, 8 + i * 2)[0]
+        px[i % w, i // w] = tuple(((v >> s) & 31) * 255 // 31 for s in (0, 5, 10)) + ((0,) if v == key else (255,))
+    return im
+
+
+def text2x(im, s, x, y, col):
+    big = Image.new("RGBA", (len(s) * 6, 12), (0, 0, 0, 0))
+    text(big, s, 0, 0, col + (255,))
+    big = big.resize((big.width * 2, 24), Image.NEAREST)
+    im.paste(big, (x, y), big)
+
+
+def carousel_screen(folder, sel):
+    """What carousel.c draws: logo or big name, system and size, the strip of covers."""
+    import make_covers
+    roms = sorted(p for p in folder.iterdir() if p.suffix.lower() in make_covers.ROM_EXTS)
+    media = folder / "media" / "omega"
+    im = art("SD")
+    text(im, "[%03d/%03d]" % (sel + 1, len(roms)), 185, 3, TEXT)
+    rom = roms[sel]
+    whl = media / f"{rom.stem}.whl"
+    if whl.exists():
+        logo = read_pic(whl, key=31 | (31 << 10))
+        im.paste(logo, (40, 24), logo)
+    else:
+        title = re.sub(r"\s*[\(\[].*$", "", rom.stem)
+        lines = [title[:18]] if len(title) <= 18 else [title[:title[:18].rindex(" ")], title[title[:18].rindex(" "):].strip()[:18]]
+        for i, ln in enumerate(lines):
+            text2x(im, ln, (240 - len(ln) * 12) // 2, (44 if len(lines) == 1 else 30 + i * 28), C["SP_PRIMARY"])
+    info = f"{rom.suffix[1:].upper()}   8M"
+    text(im, info, (240 - len(info) * 6) // 2, 90, C["SP_TEXT2"])
+    for k in range(-2, 3):
+        i = sel + k
+        if not 0 <= i < len(roms):
+            continue
+        x = 98 + k * 46
+        if k == 0:
+            rect(im, x - 2, 109, 48, 48, C["SP_PRIMARY"])
+        cvs = media / f"{roms[i].stem}.cvs"
+        im.paste(read_pic(cvs).convert("RGB") if cvs.exists() else art("THUMBNONE"), (x, 111))
+    return im
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     shots = {}
@@ -199,6 +253,13 @@ def main():
         shots[f"covers{k}"] = covers_screen(crow, k + 1, cover=im_, title=name)
     shots["covers_none"] = covers_screen(crow, 4 if len(crow) > 4 else 1, title="Pokemon - Lazarus")
     shots["covers_folder"] = covers_screen(crow, 0, folder=True)
+    if CAROUSEL:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        roms = sorted(p for p in CAROUSEL.iterdir() if p.suffix.lower() in (".gba", ".gb", ".gbc"))
+        names = [p.stem for p in roms]
+        picks = [names.index(n) for n in names if n.startswith(("Advance Wars.", "Batman", "Pokemon - Lazarus"))]
+        for k, s in enumerate(picks[:3] or [0]):
+            shots[f"carousel{k}"] = carousel_screen(CAROUSEL, s)
     for n, im in shots.items():
         im.save(OUT / f"{n}.png")
     cols, s = 2, 2

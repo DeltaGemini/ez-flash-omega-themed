@@ -110,6 +110,15 @@ extern u16 gl_color_list_sel_text;
 
 void Theme_picker(void);
 
+// Shared by the cover panel (ezkernel.c) and the carousel (carousel.c)
+u32 Load_pic(const char *romname, const char *suffix, u8 *buf, u16 w, u16 h);
+const char *System_label(const char *name);
+u32 Copy_text(char *dst, const char *src, u32 max);
+void Clean_title(char *title, u32 max, const char *name);
+u32 Split_title(const char *title, char *line, u32 width);
+void Get_file_size(u32 num, char *str);
+void Show_carousel(u32 show_offset, u32 file_select, u32 full);
+
 u32 Setting_window(void);
 
 

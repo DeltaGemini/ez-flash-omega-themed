@@ -1397,28 +1397,36 @@ void Sort_file(game_total_SD)
 #define COVER_FILE (8 + COVER_W*COVER_H*2)
 #define COVER_BUF  ((u8*)pReadCache + RC_COVER)   // see the layout in ezkernel.h
 
-static u32 Load_cover(TCHAR *romname)
+// Read a picture file made by tools/make_covers.py: "media/omega/<ROM name><suffix>" in the
+// current folder, which must be w x h. 1 if buf now holds it (pixels from buf + 8).
+u32 Load_pic(const char *romname, const char *suffix, u8 *buf, u16 w, u16 h)
 {
-	static TCHAR covpath[FF_MAX_LFN + 20];
+	static TCHAR picpath[FF_MAX_LFN + 20];
 	UINT got;
 	FRESULT res;
+	u32 size = 8 + (u32)w * h * 2;
 	u32 n = strlen(romname);
-	TCHAR *dot = strrchr(romname, '.');
+	const char *dot = strrchr(romname, '.');
 	if(dot) n = dot - romname;
 	if(n == 0 || n > FF_MAX_LFN) return 0;
-	memcpy(covpath, "media/omega/", 12);
-	memcpy(covpath + 12, romname, n);
-	strcpy(covpath + 12 + n, ".cov");
-	if(f_open(&gfile, covpath, FA_READ) != FR_OK) return 0;
-	res = f_read(&gfile, COVER_BUF, COVER_FILE, &got);
+	memcpy(picpath, "media/omega/", 12);
+	memcpy(picpath + 12, romname, n);
+	strcpy(picpath + 12 + n, suffix);
+	if(f_open(&gfile, picpath, FA_READ) != FR_OK) return 0;
+	res = f_read(&gfile, buf, size, &got);
 	f_close(&gfile);
-	if(res != FR_OK || got != COVER_FILE) return 0;
-	if(memcmp(COVER_BUF, "RMCV", 4) != 0) return 0;
-	if(*(u16*)(COVER_BUF + 4) != COVER_W || *(u16*)(COVER_BUF + 6) != COVER_H) return 0;
+	if(res != FR_OK || got != size) return 0;
+	if(memcmp(buf, "RMCV", 4) != 0) return 0;
+	if(*(u16*)(buf + 4) != w || *(u16*)(buf + 6) != h) return 0;
 	return 1;
 }
 
-static const char *System_label(const char *name)
+static u32 Load_cover(TCHAR *romname)
+{
+	return Load_pic((const char*)romname, ".cov", COVER_BUF, COVER_W, COVER_H);
+}
+
+const char *System_label(const char *name)
 {
 	const char *dot = strrchr(name, '.');
 	if(!dot) return "FILE";
@@ -1430,7 +1438,7 @@ static const char *System_label(const char *name)
 }
 
 // Copy up to max bytes of src into dst without splitting a two-byte (GBK) character.
-static u32 Copy_text(char *dst, const char *src, u32 max)
+u32 Copy_text(char *dst, const char *src, u32 max)
 {
 	u32 i = 0;
 	while(src[i] && i < max) {
@@ -1446,26 +1454,40 @@ static u32 Copy_text(char *dst, const char *src, u32 max)
 
 // The title under the cover: the name without its extension and without "(...)" or
 // "[...]" tags, on up to two lines of 17 characters.
-static void Show_cover_title(const char *name)
+// A game's title: its file name without the extension and without "(...)" or "[...]" tags.
+void Clean_title(char *title, u32 max, const char *name)
 {
-	char title[128], line[20];
-	u32 n, len, cut, i;
-	Copy_text(title, name, sizeof(title) - 1);
+	u32 i;
+	Copy_text(title, name, max - 1);
 	char *dot = strrchr(title, '.');
 	if(dot && dot != title) *dot = 0;
 	for(i = 1; title[i]; i++) {
 		if(title[i - 1] == ' ' && (title[i] == '(' || title[i] == '[')) { title[i - 1] = 0; break; }
 	}
-	len = strlen(title);
-	cut = Copy_text(line, title, 17);
-	if(cut < len) {               // break the first line at a space if there is one
+}
+
+// The first line of title, at most width bytes, broken at a space if there is one.
+// Returns where the second line starts.
+u32 Split_title(const char *title, char *line, u32 width)
+{
+	u32 i, cut = Copy_text(line, title, width);
+	if(cut < strlen(title)) {
 		for(i = cut; i > 6; i--) {
 			if(title[i] == ' ') { cut = i; line[cut] = 0; break; }
 		}
 	}
+	while(title[cut] == ' ') cut++;
+	return cut;
+}
+
+// The title under the cover, on up to two lines of 17 characters.
+static void Show_cover_title(const char *name)
+{
+	char title[128], line[20];
+	u32 n;
+	Clean_title(title, sizeof title, name);
+	n = Split_title(title, line, 17);
 	DrawHZText12(line, 0, COVER_X, 136, gl_color_text, 1);
-	n = cut;
-	while(title[n] == ' ') n++;
 	if(title[n]) {
 		Copy_text(line, title + n, 17);
 		DrawHZText12(line, 0, COVER_X, 148, gl_color_text, 1);
@@ -1487,6 +1509,17 @@ static void Show_cover_placeholder(u16 *pic)
 {
 	Clear(COVER_X, COVER_Y, COVER_W, COVER_H, SP_BLACK, 1);
 	DrawPic(pic, COVER_X + (COVER_W - 80) / 2, COVER_Y + (COVER_H - 50) / 2, 80, 50, 0, 0, 1);
+}
+
+// Carousel themes: left/right step along the carousel, up/down jump a page.
+static u16 Swap_arrows(u16 k)
+{
+	u16 out = k & ~(KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT);
+	if(k & KEY_LEFT)  out |= KEY_UP;
+	if(k & KEY_RIGHT) out |= KEY_DOWN;
+	if(k & KEY_UP)    out |= KEY_LEFT;
+	if(k & KEY_DOWN)  out |= KEY_RIGHT;
+	return out;
 }
 
 void Show_cover_panel(u32 show_offset, u32 file_select)
@@ -1715,6 +1748,8 @@ refind_file:
 
 				if(	(fileinfo.fattrib == AM_DIR) || (fileinfo.fattrib == 0x30))//DIR and exFAT dir
 				{
+					// "media" holds box art and our picture files (tools/make_covers.py): nothing to play
+					if(!strcasecmp(fileinfo.fname, "media")) continue;
 					memcpy(pFolder[folder_total].filename,fileinfo.fname,100);
 					pFolder[folder_total++].filename[99] = 0;
 					if ( folder_total > MAX_folder )//cut
@@ -1796,7 +1831,11 @@ re_showfile:
 	    		ClearWithBG((u16*)gImage_SD,0, 0, 90, 20, 1);  //  		
 	    		ClearWithBG((u16*)gImage_SD,185+6, 3, 6*3, 16, 1);//Show_game_num
 	    		ClearWithBG((u16*)gImage_SD,0, 20, 240, 160-20, 1);
+#if THEME_CAROUSEL
+	    		Show_carousel(show_offset,file_select,1);
+#else
 	    		Show_ICON_filename(show_offset,file_select,gl_show_Thumbnail);
+#endif
 	    		    		
 	    	}
 	    	else if(page_num==SET_win)//set windows
@@ -1839,19 +1878,23 @@ re_showfile:
 	    	}
 	    	else
 	    	{
+#if THEME_CAROUSEL
+	    		Show_carousel(show_offset,file_select,0);
+#else
 	    		Refresh_filename(show_offset,file_select,updata,gl_show_Thumbnail);
+#endif
 	    		ClearWithBG((u16*)gImage_SD,185, 0, 30, 18, 1);
 	    	}
 	    	Show_game_num(file_select+show_offset+1,page_num );
 	  	}
 	  	
-	  	if( updata && gl_show_Thumbnail && (page_num==SD_list) )
+	  	if( !THEME_CAROUSEL && updata && gl_show_Thumbnail && (page_num==SD_list) )
 			{
 				Show_cover_panel(show_offset, file_select);
 			}
 			if(continue_MENU) break;
 			if(page_num==SD_list){
-				if(game_folder_total)
+				if(game_folder_total && !THEME_CAROUSEL)
 					Filename_loop(shift,show_offset,file_select,short_filename);
 			}
 				
@@ -1860,6 +1903,12 @@ re_showfile:
 			u16 keysdown  = keysDown();
 			u16 keys_released = keysUp();
 			u16 keysrepeat = keysDownRepeat();
+#if THEME_CAROUSEL
+			if(page_num==SD_list) {   // the carousel runs left-right: swap the arrows
+				keysdown = Swap_arrows(keysdown);
+				keysrepeat = Swap_arrows(keysrepeat);
+			}
+#endif
 
 			u32 list_game_total;
 			if(page_num==NOR_list)

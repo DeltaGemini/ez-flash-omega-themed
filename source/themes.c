@@ -66,7 +66,7 @@ static void Theme_screen(const char *title)
 
 static void Message(u32 line, const char *s, u16 colour)
 {
-	Clear(0, 20 + line * 14, 240, 13, SP_BLACK, 1);
+	Clear(0, 20 + line * 14, 240, 13, SP_BG, 1);
 	DrawHZText12((char*)s, 39, 3, 20 + line * 14, colour, 1);
 }
 
@@ -92,7 +92,7 @@ static void Draw_list(u32 total, u32 top, u32 sel)
 {
 	char name[40];
 	u32 i;
-	Clear(0, 20, 240, 140, SP_BLACK, 1);
+	Clear(0, 20, 240, 140, SP_BG, 1);
 	for(i = 0; i < ROWS && top + i < total; i++) {
 		u32 y = 20 + i * 14;
 		if(top + i == sel) Clear(0, y, 240, 13, gl_color_selectBG_sd, 1);

@@ -36,20 +36,27 @@ KEY = (0xFF, 0x00, 0xFF)  # see-through colour for list icons (ICON_KEY in theme
 THEME = {}
 STYLE = "panels"
 FONT = None
-PRIMARY = FRAME1 = FRAME2 = BLOCK = ALERT = TEXT = TEXT2 = SUCCESS = DEEP = DIM = BLACK
+PRIMARY = FRAME1 = FRAME2 = BLOCK = ALERT = TEXT = TEXT2 = SUCCESS = DEEP = DIM = BG = BLACK
+LAYOUT = "list"
 
 
 def use_theme(key):
-    global THEME, STYLE, FONT, PRIMARY, FRAME1, FRAME2, BLOCK, ALERT, TEXT, TEXT2, SUCCESS, DEEP, DIM
+    global THEME, STYLE, FONT, PRIMARY, FRAME1, FRAME2, BLOCK, ALERT, TEXT, TEXT2, SUCCESS, DEEP, DIM, BG, LAYOUT
     THEME = THEMES[key]
     STYLE = THEME["style"]
+    LAYOUT = THEME.get("layout", "list")
+    BG = rgb(THEME.get("bg", "#000000"))
     FONT = ROOT / "art" / "fonts" / THEME["font"]
     PRIMARY, FRAME1, FRAME2, BLOCK, ALERT = (rgb(THEME[k]) for k in ("primary", "frame1", "frame2", "block", "alert"))
     TEXT, TEXT2, SUCCESS, DEEP, DIM = (rgb(THEME[k]) for k in ("text", "text2", "success", "deep", "dim"))
 
 
 def square():
-    return STYLE == "bridge"
+    return STYLE in ("bridge", "legend")
+
+
+def legend():
+    return STYLE == "legend"
 
 
 def radius(r):
@@ -123,7 +130,11 @@ def label(d, xy, text, size, fill=BLACK, anchor="rs", weight=700, max_w=None):
 
 
 def header_rule(d, y0, y1, colour):
-    """The rule under a header: plain, or striped like a console in the bridge style."""
+    """The rule under a header: plain, striped like a console (bridge), gold over bronze (legend)."""
+    if legend():
+        d.rectangle((0, y0, W - 1, y0), fill=PRIMARY)
+        d.rectangle((0, y0 + 1, W - 1, y1), fill=BLOCK)
+        return
     if not square():
         d.rectangle((0, y0, W - 1, y1), fill=colour)
         return
@@ -137,12 +148,17 @@ def header_rule(d, y0, y1, colour):
 TABS = ["SD", "NOR", "SET", "HELP"]
 
 
-def page(active):
-    im = Image.new("RGB", (W, H), BLACK)
+def page(active, body=None):
+    im = body or Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(im)
     for i, name in enumerate(TABS):
         x0, x1 = i * 20, i * 20 + 18
         col = PRIMARY if i == active else (FRAME2 if i % 2 == 0 else FRAME1)
+        if legend():
+            d.rectangle((x0, 0, x1, 15), fill=col, outline=PRIMARY if i != active else BLOCK)
+            label(d, ((x0 + x1) // 2 + 1, 12), name, 9, fill=BLACK if i == active else TEXT,
+                  anchor="ms", max_w=15)
+            continue
         if i == 0:
             pill(d, (x0, 0, x1, 15), col, left=True, right=False)
         else:
@@ -160,7 +176,7 @@ def page(active):
 
 def recently():
     """Recently played, and the theme picker: the kernel writes the title in the middle."""
-    im = Image.new("RGB", (W, H), BLACK)
+    im = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(im)
     pill(d, (0, 0, 49, 15), FRAME1, left=True, right=False)
     pill(d, (190, 0, W - 1, 15), FRAME2, left=False, right=True)
@@ -177,7 +193,9 @@ def menu():
     d.rounded_rectangle((0, 0, w - 1, h - 1), radius=radius(6), fill=FRAME1)
     d.rounded_rectangle((0, 0, w - 1, 6), radius=radius(6), fill=PRIMARY)
     d.rounded_rectangle((0, h - 7, w - 1, h - 1), radius=radius(6), fill=FRAME2)
-    d.rounded_rectangle((3, 3, w - 4, h - 4), radius=radius(3), fill=BLACK)
+    d.rounded_rectangle((3, 3, w - 4, h - 4), radius=radius(3), fill=BG)
+    if legend():
+        d.rectangle((0, 0, w - 1, h - 1), outline=PRIMARY)
     return im
 
 
@@ -218,6 +236,8 @@ def coverdir():
 
 
 def splash():
+    if legend():
+        return legend_splash()
     im = Image.new("RGB", (W, H), BLACK)
     d = ImageDraw.Draw(im)
     elbow(d, 0, 0, W - 1, 44, 34, 12, PRIMARY, "tl", outer=22, inner=8)
@@ -231,6 +251,86 @@ def splash():
     label(d, (W - 4, H - 2), "EZ-FLASH OMEGA KERNEL", 10, max_w=190)
     label(d, (44, 80), "RETROMANAGER", 30, fill=PRIMARY, anchor="ls", max_w=W - 50)
     label(d, (47, 104), "GAME LIBRARY", 17, fill=FRAME1, anchor="ls", weight=400, max_w=W - 54)
+    return im
+
+
+# --- the legend style and the carousel -------------------------------------------------
+
+def glow(w, h, centre, edge, cx=None, cy=None, rx=None, ry=None):
+    """A soft radial light: centre colour in the middle fading to edge."""
+    cx = w / 2 if cx is None else cx
+    cy = h / 2 if cy is None else cy
+    rx, ry = rx or w / 2, ry or h / 2
+    im = Image.new("RGB", (w, h))
+    px = im.load()
+    for y in range(h):
+        for x in range(w):
+            f = min(1.0, (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2) ** 0.5)
+            px[x, y] = tuple(round(c + (e - c) * f) for c, e in zip(centre, edge))
+    return im
+
+
+def mix(a, b, f):
+    return tuple(round(x + (y - x) * f) for x, y in zip(a, b))
+
+
+def diamond(d, cx, cy, r, fill):
+    d.polygon([(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)], fill=fill)
+
+
+def gold_frame(d, box, corners=True):
+    """A double gold rule with diamonds at the corners."""
+    x0, y0, x1, y1 = box
+    d.rectangle(box, outline=PRIMARY)
+    d.rectangle((x0 + 2, y0 + 2, x1 - 2, y1 - 2), outline=BLOCK)
+    if corners:
+        for x, y in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+            diamond(d, x, y, 3, PRIMARY)
+
+
+def legend_splash():
+    im = glow(W, H, mix(FRAME2, BG, 0.2), BG, ry=110)
+    d = ImageDraw.Draw(im)
+    gold_frame(d, (4, 4, W - 5, H - 5))
+    label(d, (W // 2, 70), "RETROMANAGER", 26, fill=PRIMARY, anchor="ms", max_w=W - 30)
+    d.line((40, 82, W - 41, 82), fill=BLOCK)
+    diamond(d, W // 2, 82, 4, PRIMARY)
+    label(d, (W // 2, 106), "GAME LIBRARY", 13, fill=TEXT, anchor="ms", max_w=W - 40)
+    label(d, (W // 2, H - 14), "EZ-FLASH OMEGA  ·  " + THEME["name"].upper(), 8, fill=TEXT2,
+          anchor="ms", max_w=W - 30)
+    return im
+
+
+def carousel_page():
+    """The SD page for carousel themes (see source/carousel.c for where things go):
+    header y0-19; the stage y21-105 (logo at 40,24 160x60, system and size at y90);
+    the strip y107-159 (five 44x44 covers at y111, the middle one at x98, framed)."""
+    body = Image.new("RGB", (W, H), BG)
+    if legend():
+        body.paste(glow(W, 85, mix(FRAME2, BG, 0.15), BG, ry=60), (0, 21))
+    im = page(0, body)
+    d = ImageDraw.Draw(im)
+    if legend():
+        gold_frame(d, (2, 22, W - 3, 104))
+        d.rectangle((0, 107, W - 1, H - 1), fill=mix(BG, BLACK, 0.4))
+        d.line((0, 107, W - 1, 107), fill=PRIMARY)
+        d.line((0, 108, W - 1, 108), fill=BLOCK)
+    else:
+        header_rule(d, 106, 106, FRAME1)
+    return im
+
+
+def thumb_tile(kind):
+    """44x44 strip tile: a folder, or a game with no cover."""
+    im = Image.new("RGB", (44, 44), DEEP)
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, 43, 43), outline=BLOCK)
+    if kind == "dir":
+        d.rectangle((9, 11, 22, 15), fill=PRIMARY)
+        d.rectangle((9, 14, 34, 33), fill=PRIMARY)
+        d.line((13, 19, 30, 19), fill=DEEP)
+    else:
+        label(d, (22, 31), "?", 22, fill=TEXT2, anchor="ms")
     return im
 
 
@@ -295,10 +395,11 @@ def to5(c):
 def palette_header(key):
     roles = [("PRIMARY", PRIMARY), ("FRAME1", FRAME1), ("FRAME2", FRAME2), ("BLOCK", BLOCK),
              ("ALERT", ALERT), ("TEXT", TEXT), ("TEXT2", TEXT2), ("SUCCESS", SUCCESS),
-             ("DEEP", DEEP), ("DIM", DIM), ("BLACK", BLACK)]
+             ("DEEP", DEEP), ("DIM", DIM), ("BG", BG), ("BLACK", BLACK)]
     lines = [f"// Generated by tools/make_art.py for the \"{key}\" theme: do not edit (see tools/themes.py).",
              "#ifndef THEME_PALETTE_H", "#define THEME_PALETTE_H", "",
-             f"#define THEME_NAME   \"{THEME['name']}\"", ""]
+             f"#define THEME_NAME     \"{THEME['name']}\"",
+             f"#define THEME_CAROUSEL {1 if LAYOUT == 'carousel' else 0}   // 1: the SD list is a carousel", ""]
     for name, c in roles:
         r, g, b = to5(c)
         lines.append(f"#define SP_{name:<8s} RGB({r:2d},{g:2d},{b:2d})   // #{c[0]:02x}{c[1]:02x}{c[2]:02x}")
@@ -321,6 +422,10 @@ def main():
         "icons": icons(), "icon_GB": icon_pill(BLOCK, "GB"), "icon_FC": icon_pill(ALERT, "NES"),
         "nor_icon": icon_pill(FRAME2, "NOR"),
     }
+    if LAYOUT == "carousel":
+        pics["SD"] = carousel_page()
+        pics["THUMBDIR"] = thumb_tile("dir")
+        pics["THUMBNONE"] = thumb_tile("none")
     for name, im in pics.items():
         im.save(a.art / f"{name}.png")
     header = palette_header(a.theme)

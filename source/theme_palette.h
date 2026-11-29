@@ -2,7 +2,8 @@
 #ifndef THEME_PALETTE_H
 #define THEME_PALETTE_H
 
-#define THEME_NAME   "Starship Panels"
+#define THEME_NAME     "Starship Panels"
+#define THEME_CAROUSEL 0   // 1: the SD list is a carousel
 
 #define SP_PRIMARY  RGB(31,19, 0)   // #ff9900
 #define SP_FRAME1   RGB(25,19,25)   // #cc99cc
@@ -14,6 +15,7 @@
 #define SP_SUCCESS  RGB(19,25,12)   // #99cc66
 #define SP_DEEP     RGB( 6, 6,12)   // #333366
 #define SP_DIM      RGB(12,12,19)   // #666699
+#define SP_BG       RGB( 0, 0, 0)   // #000000
 #define SP_BLACK    RGB( 0, 0, 0)   // #000000
 
 #endif
