@@ -26,7 +26,7 @@ All seven themes open on a home screen instead of the folder list:
 | GBA, GB/GBC (NES) | every game on the card for those systems, subfolders included, by title |
 | SYSTEM | Recently played, Themes, Settings, Help, Files (the folder browser) |
 
-The selected row is large (64×64 covers, the chosen one framed, its title underneath); the
+The home screen starts on the NOR row. The selected row is large (64×64 covers, the chosen one framed, its title underneath); the
 others are strips of small covers. Rows run off the screen as you move. ↑/↓ change row, ←/→
 move along it, L/R jump four, **A** opens the usual game menu, **START** opens Recently played.
 In Files, **B** in the top folder comes back to the home screen.
@@ -169,6 +169,10 @@ state to `/SYSTEM/RTS/<game>.rts` on the SD card in the background, and the game
 that has finished, so the 7 seconds are a safe margin rather than a check. Change
 `SAVE_FADE_FRAMES` in `source/gba_rts_only.s` and `source/gba_rts_patch.s` (60 a second) to make
 it longer or shorter. Not yet tried on the cart.
+
+Games in NOR get this code when they're written to NOR, so a game written by an older build
+keeps the old one (a short freeze, no fade) until it's deleted from NOR and written again.
+Games started from the SD card get it every time.
 
 ## Installing on the cart
 

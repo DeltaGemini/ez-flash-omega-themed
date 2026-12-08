@@ -176,3 +176,5 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   itself and the game can't tell when that's done, so this is a wait to switch off after, not a
   check. Windows are off during the fade; `DISPCNT`, `BLDCNT` and the sound enables are put back,
   `BLDY` (which can't be read) is left at 0. Replaces the full patch's short delay loop.
+  A game in NOR has the patch from when it was written there.
+- `source/home.c`: the home screen starts on the NOR row (it started on the first library row).

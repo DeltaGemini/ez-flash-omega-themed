@@ -103,7 +103,7 @@ static HROW rows[10];
 static u32 n_rows;
 static LIB_ROW *lib_rows;
 static LIB_GAME *lib_games;
-static u32 sel_row = 1;
+static u32 sel_row = 0;		// the NOR row when the kernel starts
 static u16 sel_item[10];
 
 static void Build_rows(void)
