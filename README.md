@@ -128,6 +128,16 @@ Our themes (`tools/themes.py`), all with the home screen:
 | Starship Bridge 1960s | red, gold, blue and green; square; striped rule; Michroma |
 | Legend | forest green and gold; gold-trimmed boxes; Noto Serif |
 | Pocket | a bright handheld-RPG look: light background, rounded outlined boxes, red, blue and yellow; the kernel's pixel font |
+| Zelda 40th Anniversary | the Legend style over a gold-to-green triangle backdrop |
+| Pokemon Generations | the Pocket style over a pixel-art panorama that pans slowly behind the home screen |
+
+The last two use a **backdrop** (the `backdrop` setting in `tools/themes.py`): a picture behind
+the home screen's rows, faded behind the list pages, and on the splash screen. Their pictures
+aren't ours, so they live in `../official-art/` (beside this project, outside the repository) and
+the kernels built from them are for your own cart only. `./build.sh themes` skips a theme whose
+picture is missing. The home screen's backdrop is stored with 256 colours, a byte a pixel: the
+1008-pixel-wide panorama adds about 145 KB, and the Pokemon kernel is 1.54 MB of the 2 MB the
+cart's kernel area holds (the Omega manual's NOR layout).
 
 Themes can also use the older layouts: `"list"` (the folder list with the cover panel) or
 `"carousel"` (the selected game's logo in the middle and a strip of covers along the bottom,
@@ -140,6 +150,16 @@ cp themes/*.bin /run/media/daryl/boot/THEMES/
 
 To add one, add an entry to `tools/themes.py` (colour roles, styles and layouts are described
 at its top). A carousel theme uses the small covers and logos in `make_covers.py`'s packs.
+
+## Save backups
+
+Each time a game starts, the kernel first copies its save to `/SYSTEM/SAVER/BACKUP/` as
+`<save name>.1` (for example `Pokemon - Lazarus.sav.1`), moving the older copies up to `.2` ...
+`.5` and dropping the oldest. It copies nothing when the save is blank (all `0xFF` or all `0x00`,
+as a new save is) or the same as `.1`, so starting a game with an empty save, or several times
+without playing, never pushes the good copies out. The new copy is written in full before the
+old ones move, so a full card loses nothing. To restore one, copy it back to `/SYSTEM/SAVER/`
+and rename it to end in `.sav` (`.esv` for Game Boy and NES games).
 
 ## Installing on the cart
 

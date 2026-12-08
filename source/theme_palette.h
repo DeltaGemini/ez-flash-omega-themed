@@ -6,6 +6,9 @@
 #define THEME_CAROUSEL 0   // 1: the SD list is a carousel
 #define THEME_HOME     1   // 1: the home screen of rows
 #define THEME_ROUND    9   // corner radius of the home screen's row labels
+#define THEME_BG       0   // 1: a backdrop behind the home screen (HOMEBG)
+#define THEME_BG_W     240   // its width
+#define THEME_BG_SCROLL 0  // 0: still; n: it pans a pixel every n frames
 
 #define SP_PRIMARY  RGB(31,19, 0)   // #ff9900
 #define SP_FRAME1   RGB(25,19,25)   // #cc99cc

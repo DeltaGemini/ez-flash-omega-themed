@@ -10,6 +10,13 @@
 //
 // Home_screen() returns what was picked; ezkernel.c does it with the kernel's own code
 // (a game is launched the way Recently played launches one, by its path).
+//
+// Themes with a backdrop (THEME_BG) draw the rows into Vcache, off the screen, with BG_KEY
+// wherever the background shows, and Compose() puts that on the screen with the backdrop
+// (HOMEBG, 256 colours) in the BG_KEY pixels. Every redraw then reaches the screen at once,
+// and a backdrop wider than the screen (THEME_BG_SCROLL) pans along to its end and back:
+// only its pixels are written again, a pixel every THEME_BG_SCROLL frames. The header is
+// drawn straight onto the screen, as Clear() uses Vcache's first row for itself.
 #include <gba_base.h>
 #include <gba_input.h>
 #include <gba_systemcalls.h>
@@ -27,6 +34,38 @@
 #include "images/HOMELABELS2.h"  // 36x12 each: the same in the row's colour, for slim rows
 #include "images/HOMEICONS.h"    // 32x32 each: Recently played, Themes, Settings, Help, Files
 #include "images/HOMEICONS2.h"   // 16x16 each: the same, small
+
+#if THEME_BG
+#include "images/HOMEBG.h"       // the backdrop, THEME_BG_W x 144 from y16: a byte a pixel, and its colours
+#define DRAW       0            // the rows are drawn into Vcache, then composed
+#define BG_KEY     0x8000       // a pixel of the backdrop (no picture or colour sets this bit)
+#define BG_PANS    (THEME_BG_SCROLL && THEME_BG_W > 240)
+static s32 bg_off, bg_dir = 1;  // the backdrop's column at the screen's left, and its way
+static u32 bg_tick;
+static u16 bg_pal[256] IWRAM_DATA;   // its colours, copied here from the ROM (faster to read)
+
+// Vcache's rows 16-159 onto the screen, the backdrop where they hold BG_KEY. all: 0 writes
+// only the backdrop's pixels (the rest is on the screen already).
+static void IWRAM_CODE Compose(u32 all)
+{
+	const u16 *pal = bg_pal;
+	u32 x, y;
+	for(y = 16; y < 160; y++) {
+		const u16 *f = Vcache + y * 240;
+		u16 *v = VideoBuffer + y * 240;
+		const u8 *b = gImage_HOMEBG + (y - 16) * THEME_BG_W + bg_off;
+		for(x = 0; x < 240; x++) {
+			u16 c = f[x];
+			if(c & BG_KEY) v[x] = pal[b[x]];
+			else if(all) v[x] = c;
+		}
+	}
+}
+#else
+#define DRAW       1            // straight onto the screen
+#define BG_KEY     SP_BG
+#define Compose(all)
+#endif
 
 extern FM_NOR_FS pNorFS[];
 extern u32 game_total_NOR;
@@ -102,9 +141,22 @@ static void Item_title(u32 r, u32 i, char *buf, u32 max)
 	else { strncpy(buf, sys_names[i], max - 1); buf[max - 1] = 0; }
 }
 
-static void Text(const char *s, u32 x, u32 y, u16 c)
+static void Text_to(const char *s, u32 x, u32 y, u16 c, u8 direct)
 {
-	if(y + 12 <= 160 && x < 240) DrawHZText12((char*)s, (240 - x) / 6, x, y, c, 1);
+	if(y + 12 <= 160 && x < 240) DrawHZText12((char*)s, (240 - x) / 6, x, y, c, direct);
+}
+#define Text(s, x, y, c) Text_to(s, x, y, c, DRAW)
+
+// Over a backdrop, text under the covers goes on a plate
+static void Plate_text(const char *s, u32 x, u32 y, u16 c)
+{
+#if THEME_BG
+	u32 w = strlen(s) * 6 + 6;
+	if(x + w > 243) w = 243 - x;
+	Clear(x - 3, y - 2, w, 15, SP_DEEP, DRAW);
+	Clear(x - 3, y + 12, w, 1, SP_BLOCK, DRAW);
+#endif
+	Text(s, x, y, c);
 }
 
 static u32 Isqrt(u32 v)
@@ -118,21 +170,21 @@ static u32 Isqrt(u32 v)
 static void Round_block(u32 x, u32 y, u32 w, u32 h, u16 c)
 {
 	u32 r = THEME_ROUND, dy;
-	Clear(x, y + r, w, h - 2 * r, c, 1);
+	Clear(x, y + r, w, h - 2 * r, c, DRAW);
 	for(dy = 0; dy < r; dy++) {
 		// the circle's half-width at this pixel row's centre, in half-pixels
 		u32 a = 2 * (r - dy) - 1, in = r - (Isqrt(4 * r * r - a * a) + 1) / 2;
-		Clear(x + in, y + dy, w - in, 1, c, 1);
-		Clear(x + in, y + h - 1 - dy, w - in, 1, c, 1);
+		Clear(x + in, y + dy, w - in, 1, c, DRAW);
+		Clear(x + in, y + h - 1 - dy, w - in, 1, c, DRAW);
 	}
 }
 
 static void Frame(u32 x, u32 y, u32 w, u32 h, u16 c)
 {
-	Clear(x, y, w, 1, c, 1);
-	Clear(x, y + h - 1, w, 1, c, 1);
-	Clear(x, y, 1, h, c, 1);
-	Clear(x + w - 1, y, 1, h, c, 1);
+	Clear(x, y, w, 1, c, DRAW);
+	Clear(x, y + h - 1, w, 1, c, DRAW);
+	Clear(x, y, 1, h, c, DRAW);
+	Clear(x + w - 1, y, 1, h, c, DRAW);
 }
 
 static void Nor_bar(u32 x, u32 y, u32 w, u32 h, u16 back, u16 fill)
@@ -140,8 +192,8 @@ static void Nor_bar(u32 x, u32 y, u32 w, u32 h, u16 back, u16 fill)
 	u32 used = gl_norOffset > NOR_SIZE ? NOR_SIZE : gl_norOffset;
 	u32 filled = w * (used >> 16) / (NOR_SIZE >> 16);     // in 64 KB units, to stay in 32 bits
 	if(used && !filled) filled = 1;
-	Clear(x, y, w, h, back, 1);
-	if(filled) Clear(x, y, filled, h, fill, 1);
+	Clear(x, y, w, h, back, DRAW);
+	if(filled) Clear(x, y, filled, h, fill, DRAW);
 }
 
 static void Label(u32 r, u32 y, u32 big)
@@ -151,7 +203,7 @@ static void Label(u32 r, u32 y, u32 big)
 	if(big) {
 		Round_block(0, y, LABEL_W, BIG_H - 1, row->colour);
 		if(row->label != LBL_TEXT)
-			DrawPic((u16*)(gImage_HOMELABELS + row->label * 36 * 14 * 2), 3, y + 3, 36, 14, 1, ICON_KEY, 1);
+			DrawPic((u16*)(gImage_HOMELABELS + row->label * 36 * 14 * 2), 3, y + 3, 36, 14, 1, ICON_KEY, DRAW);
 		else
 			Text(row->text, 38 - strlen(row->text) * 6, y + 4, SP_BLACK);
 		if(row->kind != ROW_SYSTEM) {
@@ -161,9 +213,9 @@ static void Label(u32 r, u32 y, u32 big)
 		if(row->kind == ROW_NOR) Nor_bar(8, y + BIG_H - 22, 29, 4, SP_BLACK, SP_TEXT);
 	}
 	else {
-		Clear(0, y + 2, 4, SLIM_H - 4, row->colour, 1);
+		Clear(0, y + 2, 4, SLIM_H - 4, row->colour, DRAW);
 		if(row->label != LBL_TEXT)
-			DrawPic((u16*)(gImage_HOMELABELS2 + row->label * 36 * 12 * 2), 3, y + 4, 36, 12, 0, 0, 1);
+			DrawPic((u16*)(gImage_HOMELABELS2 + row->label * 36 * 12 * 2), 3, y + 4, 36, 12, 0, 0, DRAW);
 		else
 			Text(row->text, 40 - strlen(row->text) * 6, y + 4, row->colour);
 		if(row->kind == ROW_NOR) Nor_bar(10, y + 18, 29, 3, SP_DEEP, row->colour);
@@ -175,7 +227,7 @@ static void Placeholder(u32 r, u32 i, u32 x, u32 y)
 {
 	char title[64], line[12];
 	u32 n = 0, l;
-	Clear(x, y, BIG, BIG, SP_DEEP, 1);
+	Clear(x, y, BIG, BIG, SP_DEEP, DRAW);
 	Frame(x, y, BIG, BIG, SP_BLOCK);
 	Item_title(r, i, title, sizeof title);
 	for(l = 0; l < 4 && title[n]; l++) {
@@ -187,14 +239,14 @@ static void Placeholder(u32 r, u32 i, u32 x, u32 y)
 
 static void Cover_big(u32 r, u32 i, u32 x, u32 y, u32 selected)
 {
-	if(selected) Clear(x - 2, y - 2, BIG + 4, BIG + 4, SP_PRIMARY, 1);
+	if(selected) Clear(x - 2, y - 2, BIG + 4, BIG + 4, SP_PRIMARY, DRAW);
 	if(rows[r].kind == ROW_SYSTEM) {
-		Clear(x, y, BIG, BIG, SP_DEEP, 1);
+		Clear(x, y, BIG, BIG, SP_DEEP, DRAW);
 		Frame(x, y, BIG, BIG, SP_BLOCK);
-		DrawPic((u16*)(gImage_HOMEICONS + i * 32 * 32 * 2), x + 16, y + 16, 32, 32, 1, ICON_KEY, 1);
+		DrawPic((u16*)(gImage_HOMEICONS + i * 32 * 32 * 2), x + 16, y + 16, 32, 32, 1, ICON_KEY, DRAW);
 	}
 	else if(Pictures_load_hash(Item_hash(r, i), PIC_BIG, BIG_BUF, BIG, BIG))
-		DrawPic((u16*)(BIG_BUF + 8), x, y, BIG, BIG, 0, 0, 1);
+		DrawPic((u16*)(BIG_BUF + 8), x, y, BIG, BIG, 0, 0, DRAW);
 	else
 		Placeholder(r, i, x, y);
 }
@@ -202,13 +254,13 @@ static void Cover_big(u32 r, u32 i, u32 x, u32 y, u32 selected)
 static void Cover_slim(u32 r, u32 i, u32 x, u32 y)
 {
 	if(rows[r].kind == ROW_SYSTEM) {
-		Clear(x, y, SLIM, SLIM, SP_DEEP, 1);
-		DrawPic((u16*)(gImage_HOMEICONS2 + i * 16 * 16 * 2), x + 2, y + 2, 16, 16, 1, ICON_KEY, 1);
+		Clear(x, y, SLIM, SLIM, SP_DEEP, DRAW);
+		DrawPic((u16*)(gImage_HOMEICONS2 + i * 16 * 16 * 2), x + 2, y + 2, 16, 16, 1, ICON_KEY, DRAW);
 	}
 	else if(Pictures_load_hash(Item_hash(r, i), PIC_SLIM, SLIM_BUF, SLIM, SLIM))
-		DrawPic((u16*)(SLIM_BUF + 8), x, y, SLIM, SLIM, 0, 0, 1);
+		DrawPic((u16*)(SLIM_BUF + 8), x, y, SLIM, SLIM, 0, 0, DRAW);
 	else {
-		Clear(x, y, SLIM, SLIM, SP_DEEP, 1);
+		Clear(x, y, SLIM, SLIM, SP_DEEP, DRAW);
 		Frame(x, y, SLIM, SLIM, SP_BLOCK);
 	}
 }
@@ -219,7 +271,7 @@ static void Draw_row(u32 r, u32 y)
 	char title[64];
 	if(r == sel_row) {
 		u32 sel = sel_item[r], first = sel ? sel - 1 : 0;   // the chosen cover second from the left
-		Clear(0, y, 240, BIG_H, SP_BG, 1);
+		Clear(0, y, 240, BIG_H, BG_KEY, DRAW);
 		Label(r, y, 1);
 		for(k = 0; k < 4 && first + k < count; k++) {
 			u32 x = X0 + k * BIG_STEP;
@@ -228,15 +280,15 @@ static void Draw_row(u32 r, u32 y)
 		}
 		if(count) {
 			Item_title(r, sel, title, 33);
-			Text(title, X0, y + BIG + 5, SP_TEXT);
+			Plate_text(title, X0, y + BIG + 5, SP_TEXT);
 		}
 		else if(rows[r].kind == ROW_NOR)
-			Text("No games in NOR", X0, y + 26, SP_TEXT2);
+			Plate_text("No games in NOR", X0, y + 26, SP_TEXT2);
 		else
-			Text("No games", X0, y + 26, SP_TEXT2);
+			Plate_text("No games", X0, y + 26, SP_TEXT2);
 	}
 	else {
-		Clear(0, y, 240, SLIM_H, SP_BG, 1);
+		Clear(0, y, 240, SLIM_H, BG_KEY, DRAW);
 		Label(r, y, 0);
 		for(k = 0; k < 9 && k < count; k++) Cover_slim(r, k, X0 + k * SLIM_STEP, y + 3);
 	}
@@ -260,29 +312,42 @@ static void Header(void)
 	}
 	if(row->count) sprintf(p, "%s %02u/%02u", row->text, (unsigned)sel_item[sel_row] + 1, (unsigned)row->count);
 	else sprintf(p, "%s", row->text);
-	Text(msg, 238 - strlen(msg) * 6, 1, SP_TEXT2);
+	Text_to(msg, 238 - strlen(msg) * 6, 1, SP_TEXT2, 1);
 }
 
 static void Draw_all(void)
 {
 	u32 r, top = sel_row ? sel_row - 1 : 0;
 	DrawPic((u16*)gImage_HOMEHEAD, 0, 0, 240, 16, 0, 0, 1);
-	Clear(0, 16, 240, 160 - 16, SP_BG, 1);
+	Clear(0, 16, 240, 160 - 16, BG_KEY, DRAW);
 	for(r = top; r < n_rows; r++) {
 		u32 y = Row_y(r);
 		if(y >= 160) break;
 		Draw_row(r, y);
 	}
+	Compose(1);
 	Header();
 }
 
 u32 Home_screen(char *path, u32 path_max, u32 *nor_index)
 {
+#if THEME_BG
+	memcpy(bg_pal, gImage_HOMEBG_pal, sizeof bg_pal);
+#endif
 	Build_rows();
 	setRepeat(10, 3);
 	Draw_all();
 	while(1) {
 		VBlankIntrWait();
+#if THEME_BG && BG_PANS
+		if(++bg_tick >= THEME_BG_SCROLL) {
+			bg_tick = 0;
+			bg_off += bg_dir;
+			if(bg_off <= 0) { bg_off = 0; bg_dir = 1; }
+			else if(bg_off >= THEME_BG_W - 240) { bg_off = THEME_BG_W - 240; bg_dir = -1; }
+			Compose(0);
+		}
+#endif
 		scanKeys();
 		u16 down = keysDown(), rep = keysDownRepeat();
 		HROW *row = &rows[sel_row];
@@ -297,6 +362,7 @@ u32 Home_screen(char *path, u32 path_max, u32 *nor_index)
 			if((u32)i != old) {
 				sel_item[sel_row] = i;
 				Draw_row(sel_row, Row_y(sel_row));
+				Compose(1);
 				Header();
 				continue;
 			}

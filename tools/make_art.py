@@ -14,6 +14,8 @@ Where the kernel draws on top of each picture (so the art keeps out of the way):
                          (see coverpanel())
   NOCOVER, COVERDIR      80x50, centred in the cover area: no cover / a folder is selected
   splash                 shown at power-on; firmware-update messages can be written over it
+  HOMEBG                 themes with a backdrop: behind the home screen's rows, from y16, 144
+                         rows high and as wide as the picture (256 colours, see png2h.py)
 
 Usage: tools/make_art.py [--theme NAME] [--art DIR] [--header FILE]
        (defaults: the default theme, art/, source/theme_palette.h)
@@ -25,7 +27,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from themes import DEFAULT, THEMES, rgb  # noqa: E402
+from themes import DEFAULT, THEMES, backdrop_path, rgb  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 W, H = 240, 160
@@ -38,11 +40,21 @@ STYLE = "panels"
 FONT = None
 PRIMARY = FRAME1 = FRAME2 = BLOCK = ALERT = TEXT = TEXT2 = SUCCESS = DEEP = DIM = BG = BLACK
 LAYOUT = "list"
+BACKDROP = None          # the theme's "backdrop" settings, with the picture loaded as "im"
+HOME_BAND = 144          # the home screen below its header (y16-159)
+BG_WIDTH = W             # HOMEBG's width (set by main)
 
 
 def use_theme(key):
     global THEME, STYLE, FONT, PRIMARY, FRAME1, FRAME2, BLOCK, ALERT, TEXT, TEXT2, SUCCESS, DEEP, DIM, BG, LAYOUT
+    global BACKDROP
     THEME = THEMES[key]
+    BACKDROP = None
+    if THEME.get("backdrop"):
+        path = backdrop_path(THEME)
+        if not path.exists():
+            raise SystemExit(f"make_art: {THEME['name']} needs its backdrop picture: {path}")
+        BACKDROP = dict(THEME["backdrop"], im=Image.open(path).convert("RGB"))
     STYLE = THEME["style"]
     LAYOUT = THEME.get("layout", "list")
     BG = rgb(THEME.get("bg", "#000000"))
@@ -191,13 +203,66 @@ def header_rule(d, y0, y1, colour):
         d.rectangle((x, y0, min(x + 9, W - 1), y1), fill=stripes[i % len(stripes)])
 
 
+# --- backdrops -------------------------------------------------------------------------
+
+def fade(im, f):
+    return Image.blend(im, Image.new("RGB", im.size, BG), f) if f else im
+
+
+def cover(im, w, h):
+    """im scaled to fill w x h, the middle kept"""
+    s = max(w / im.width, h / im.height)
+    sw, sh = max(w, round(im.width * s)), max(h, round(im.height * s))
+    im = im.resize((sw, sh), Image.LANCZOS)
+    x0, y0 = (sw - w) // 2, (sh - h) // 2
+    return im.crop((x0, y0, x0 + w, y0 + h))
+
+
+def backdrop_screen(f=None):
+    """The backdrop as a 240x160 screen, faded towards bg by f (default: page_fade)."""
+    b = BACKDROP
+    if b["fit"] == "pixel":
+        x, y = b.get("page", (0, b.get("y", 0)))
+        im = b["im"].crop((x, y, x + W, y + H))
+    else:
+        im = cover(b["im"], W, H)
+    return fade(im, b.get("page_fade", 0) if f is None else f)
+
+
+def backdrop_home():
+    """HOMEBG: the band behind the home screen's rows, 144 rows high, reduced to 256 colours
+    (pixel art keeps hard edges; anything else is dithered)."""
+    b = BACKDROP
+    if b["fit"] == "pixel":
+        y = b.get("y", 0)
+        im = b["im"].crop((0, y, b["im"].width, y + HOME_BAND))
+        if im.width < W:
+            raise SystemExit(f"make_art: the backdrop is {im.width} px wide, less than the screen")
+    else:
+        im = cover(b["im"], W, H).crop((0, H - HOME_BAND, W, H))
+    im = fade(im, b.get("home_fade", 0))
+    im = im.point(lambda v: (v >> 3) * 255 // 31)      # the GBA's 5 bits a channel
+    dither = Image.Dither.NONE if b["fit"] == "pixel" else Image.Dither.FLOYDSTEINBERG
+    return im.quantize(256, method=Image.Quantize.MEDIANCUT, dither=dither)
+
+
+def bg_scroll():
+    return BACKDROP.get("scroll", 0) if BACKDROP else 0
+
+
+def plate(im, box, f=0.72, colour=None):
+    """Darken (or lighten) a box of the picture towards colour (default bg), for text on it."""
+    region = im.crop(box)
+    im.paste(Image.blend(region, Image.new("RGB", region.size, colour or BG), f), box[:2])
+
+
 # --- the four tabbed pages -----------------------------------------------------------
 
 TABS = ["SD", "NOR", "SET", "HELP"]
 
 
 def page(active, body=None):
-    im = body or Image.new("RGB", (W, H), BG)
+    im = body or (backdrop_screen() if BACKDROP else Image.new("RGB", (W, H), BG))
     d = ImageDraw.Draw(im)
     for i, name in enumerate(TABS):
         x0, x1 = i * 20, i * 20 + 18
@@ -228,7 +293,7 @@ def page(active, body=None):
 
 def recently():
     """Recently played, and the theme picker: the kernel writes the title in the middle."""
-    im = Image.new("RGB", (W, H), BG)
+    im = backdrop_screen() if BACKDROP else Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(im)
     pill(d, (0, 0, 49, 15), FRAME1, left=True, right=False)
     pill(d, (190, 0, W - 1, 15), FRAME2, left=False, right=True)
@@ -345,9 +410,16 @@ def gold_frame(d, box, corners=True):
 
 
 def legend_splash():
-    im = glow(W, H, mix(FRAME2, BG, 0.2), BG, ry=110)
+    if BACKDROP:
+        im = backdrop_screen(0.1)
+        plate(im, (14, 40, W - 15, 116), 0.78)
+    else:
+        im = glow(W, H, mix(FRAME2, BG, 0.2), BG, ry=110)
     d = ImageDraw.Draw(im)
     gold_frame(d, (4, 4, W - 5, H - 5))
+    if BACKDROP:
+        gold_frame(d, (14, 40, W - 15, 116), corners=False)
+        plate(im, (30, H - 24, W - 31, H - 9), 0.75)
     label(d, (W // 2, 70), THEME["name"].upper(), 26, fill=PRIMARY, anchor="ms", max_w=W - 30)
     d.line((40, 82, W - 41, 82), fill=BLOCK)
     diamond(d, W // 2, 82, 4, PRIMARY)
@@ -396,19 +468,26 @@ def pocket_splash():
     """A sky, a strip of grass and a dialogue box: an original handheld-RPG look."""
     im = Image.new("RGB", (W, H))
     d = ImageDraw.Draw(im)
-    top, bottom = rgb("#7ec4f4"), rgb("#d8f0fc")
-    for y in range(112):
-        d.line((0, y, W - 1, y), fill=mix(top, bottom, y / 111))
-    for cx, cy in ((46, 30), (170, 52), (120, 18)):          # pixel clouds
-        for dx, dy, r in ((0, 0, 9), (10, -4, 11), (22, 0, 9)):
-            d.ellipse((cx + dx - r, cy + dy - r // 2, cx + dx + r, cy + dy + r // 2), fill=(255, 255, 255))
-    d.rectangle((0, 100, W - 1, 111), fill=rgb("#6cc04a"))
-    d.rectangle((0, 100, W - 1, 101), fill=rgb("#4a9a34"))
+    if BACKDROP:      # the picture above the dialogue box
+        im.paste(backdrop_screen(0).crop((0, 0, W, 112)))
+    else:
+        top, bottom = rgb("#7ec4f4"), rgb("#d8f0fc")
+        for y in range(112):
+            d.line((0, y, W - 1, y), fill=mix(top, bottom, y / 111))
+        for cx, cy in ((46, 30), (170, 52), (120, 18)):          # pixel clouds
+            for dx, dy, r in ((0, 0, 9), (10, -4, 11), (22, 0, 9)):
+                d.ellipse((cx + dx - r, cy + dy - r // 2, cx + dx + r, cy + dy + r // 2), fill=(255, 255, 255))
+        d.rectangle((0, 100, W - 1, 111), fill=rgb("#6cc04a"))
+        d.rectangle((0, 100, W - 1, 101), fill=rgb("#4a9a34"))
     d.rectangle((0, 112, W - 1, H - 1), fill=BG)
     d.rounded_rectangle((6, 108, W - 7, H - 6), radius=5, fill=(255, 255, 255), outline=TEXT, width=2)
     d.rounded_rectangle((9, 111, W - 10, H - 9), radius=3, outline=FRAME2)
-    kernel_text(im, (16, 132), THEME["name"].upper(), TEXT, "ls", scale=2)
-    kernel_text(im, (16, 147), "GAME LIBRARY", TEXT2, "ls")
+    # the name at twice the size; what doesn't fit (208 px) goes on the small line
+    words, big = THEME["name"].upper().split(), ""
+    while words and len((big + " " + words[0]).strip()) * 12 <= 208:
+        big = (big + " " + words.pop(0)).strip()
+    kernel_text(im, (16, 132), big, TEXT, "ls", scale=2)
+    kernel_text(im, (16, 147), " ".join(words + ["-"] * bool(words) + ["GAME LIBRARY"]), TEXT2, "ls")
     d.polygon([(W - 22, 140), (W - 14, 140), (W - 18, 145)], fill=FRAME1)   # the "more" arrow
     return im
 
@@ -443,9 +522,9 @@ def home_head():
 
 def home_labels(big):
     """Row labels: big ones black on magenta (drawn over the row's colour block), 36x14 each;
-    slim ones in the row's colour on the background, 36x12 each."""
+    slim ones in the row's colour on the background (on a deep plate over a backdrop), 36x12 each."""
     h = 14 if big else 12
-    im = Image.new("RGB", (36, h * len(HOME_LABELS)), KEY if big else BG)
+    im = Image.new("RGB", (36, h * len(HOME_LABELS)), KEY if big else DEEP if BACKDROP else BG)
     d = ImageDraw.Draw(im)
     colours = home_colours()
     for i, name in enumerate(HOME_LABELS):
@@ -578,7 +657,10 @@ def palette_header(key):
              f"#define THEME_NAME     \"{THEME['name']}\"",
              f"#define THEME_CAROUSEL {1 if LAYOUT == 'carousel' else 0}   // 1: the SD list is a carousel",
              f"#define THEME_HOME     {1 if LAYOUT == 'home' else 0}   // 1: the home screen of rows",
-             f"#define THEME_ROUND    {round_px()}   // corner radius of the home screen's row labels", ""]
+             f"#define THEME_ROUND    {round_px()}   // corner radius of the home screen's row labels",
+             f"#define THEME_BG       {1 if BACKDROP and LAYOUT == 'home' else 0}   // 1: a backdrop behind the home screen (HOMEBG)",
+             f"#define THEME_BG_W     {BG_WIDTH}   // its width",
+             f"#define THEME_BG_SCROLL {bg_scroll() if BACKDROP and LAYOUT == 'home' else 0}  // 0: still; n: it pans a pixel every n frames", ""]
     for name, c in roles:
         r, g, b = to5(c)
         lines.append(f"#define SP_{name:<8s} RGB({r:2d},{g:2d},{b:2d})   // #{c[0]:02x}{c[1]:02x}{c[2]:02x}")
@@ -601,7 +683,12 @@ def main():
         "icons": icons(), "icon_GB": icon_pill(BLOCK, "GB"), "icon_FC": icon_pill(ALERT, "NES"),
         "nor_icon": icon_pill(FRAME2, "NOR"),
     }
+    global BG_WIDTH
+    BG_WIDTH = W
     if LAYOUT == "home":
+        if BACKDROP:
+            pics["HOMEBG"] = backdrop_home()
+            BG_WIDTH = pics["HOMEBG"].width
         pics["HOMEHEAD"] = home_head()
         pics["HOMELABELS"] = home_labels(True)
         pics["HOMELABELS2"] = home_labels(False)

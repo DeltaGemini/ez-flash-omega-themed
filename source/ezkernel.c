@@ -1037,6 +1037,77 @@ u32 IWRAM_CODE LoadRTSfile(TCHAR *filename)
   }
 }
 //---------------------------------------------------------------------------------
+// Save backups: before a game starts (and can write to its save), a copy of the save goes to
+// BACKUP/<save name>.1 under /SYSTEM/SAVER, the current folder here. The older copies move up
+// a number and the oldest of SAVE_BACKUPS goes. Nothing is copied when the save is blank (all
+// 0xFF or all 0x00, a save the kernel just made) or the same as the newest copy, so starting
+// a game again and again, or with a blank save, never pushes the good copies out.
+// The new copy is written in full before any old one moves, so a full card loses nothing.
+#define SAVE_BACKUPS 5
+#define BACKUP_DIR   "BACKUP"
+
+static u32 Same_as_file(const char *path, const u8 *data, u32 size)
+{
+	FIL f;
+	u8 chunk[512];
+	UINT got;
+	u32 done, same = 0;
+	if(f_open(&f, path, FA_READ) != FR_OK) return 0;
+	if(f_size(&f) == size) {
+		for(done = 0; done < size; done += got) {
+			u32 want = size - done < sizeof chunk ? size - done : sizeof chunk;
+			if(f_read(&f, chunk, want, &got) != FR_OK || got != want || memcmp(chunk, data + done, want)) break;
+		}
+		same = done >= size;
+	}
+	f_close(&f);
+	return same;
+}
+
+static void Backup_save(TCHAR *savname)
+{
+	FIL f;
+	UINT n;
+	u32 size, i;
+	u8 *data = pReadCache;                  // free while a game is being started
+	char from[sizeof(BACKUP_DIR) + 100 + 8], to[sizeof from];
+
+	if(f_open(&f, savname, FA_READ) != FR_OK) return;
+	size = f_size(&f);
+	if(size == 0 || size > MAX_pReadCache_size || f_read(&f, data, size, &n) != FR_OK || n != size) {
+		f_close(&f);
+		return;
+	}
+	f_close(&f);
+	for(i = 0; i < size && (data[i] == 0xFF || data[i] == 0x00) && data[i] == data[0]; i++);
+	if(i == size) return;                   // blank
+
+	sprintf(to, "%s/%s.1", BACKUP_DIR, savname);
+	if(Same_as_file(to, data, size)) return;
+
+	ShowbootProgress("Backing up the save");
+	f_mkdir(BACKUP_DIR);
+	sprintf(from, "%s/%s.new", BACKUP_DIR, savname);
+	if(f_open(&f, from, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) return;
+	if(f_write(&f, data, size, &n) != FR_OK || n != size) {
+		f_close(&f);
+		f_unlink(from);
+		return;
+	}
+	if(f_close(&f) != FR_OK) { f_unlink(from); return; }
+
+	sprintf(to, "%s/%s.%d", BACKUP_DIR, savname, SAVE_BACKUPS);
+	f_unlink(to);
+	for(i = SAVE_BACKUPS - 1; i >= 1; i--) {    // .4 -> .5, ... .1 -> .2 (there may be none)
+		sprintf(from, "%s/%s.%lu", BACKUP_DIR, savname, i);
+		sprintf(to, "%s/%s.%lu", BACKUP_DIR, savname, i + 1);
+		f_rename(from, to);
+	}
+	sprintf(from, "%s/%s.new", BACKUP_DIR, savname);
+	sprintf(to, "%s/%s.1", BACKUP_DIR, savname);
+	f_rename(from, to);
+}
+//---------------------------------------------------------------------------------
 u32 SavefileWrite(TCHAR *filename,u32 savesize)
 {
 	FIL file;
@@ -2463,7 +2534,8 @@ home_launch:
 		if(res == FR_OK)//have a old save file
 		{
 			savefilesize = f_size(&gfile);		
-			f_close(&gfile);				
+			f_close(&gfile);
+			Backup_save(savfilename);
 		}					
 		else //make a new one
 		{	

@@ -8,7 +8,8 @@
 # Needs devkitPro's gba-dev group (devkitARM + libgba), and Pillow for the artwork.
 # Usage: ./build.sh          build the default theme from art/: ezkernel.bin
 #        ./build.sh themes   build every theme in tools/themes.py: themes/<Theme name>.bin
-#                            (copy them to the card's THEMES folder; L+SELECT picks one)
+#                            (copy them to the card's THEMES folder; L+SELECT picks one).
+#                            Themes with a backdrop need its picture in ../official-art.
 #        ./build.sh clean    remove the cached builds
 set -euo pipefail
 
@@ -59,8 +60,12 @@ PY
 
 if [[ "${1:-}" == themes ]]; then
   mkdir -p "$here/themes"
-  python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from themes import THEMES
-for k, t in THEMES.items(): print(k + "\t" + t["name"])' "$here/tools" |
+  # a theme whose backdrop picture isn't in ../official-art is left out
+  python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from themes import THEMES, backdrop_path
+for k, t in THEMES.items():
+    b = backdrop_path(t)
+    if b and not b.exists(): print("Skipped", t["name"] + ": no", b, file=sys.stderr)
+    else: print(k + "\t" + t["name"])' "$here/tools" |
   while IFS=$'\t' read -r key name; do
     w="$work/theme-$key"
     copy_source "$w"

@@ -26,7 +26,21 @@ layout is
               bottom (source/carousel.c)
   "home"      a home screen of rows of covers, NOR, GBA, GB/GBC and SYSTEM, no folders
               (source/home.c)
+
+backdrop (home layout only) puts a picture behind the home screen's rows and the pages:
+  image       a file in ../official-art (next to this project, not in it: art you don't own
+              stays out of the repository). A theme whose image is missing isn't built.
+  fit         "cover": scaled to fill the screen; "pixel": kept at 1:1, for pixel art
+  y           pixel fit: the picture's top row for the home screen's band (144 rows high)
+  page        pixel fit: (x, y) of the 240x160 window shown behind the pages and the splash
+  scroll      0: still. n: the home screen's backdrop pans one pixel every n frames, along to
+              the picture's end and back (pixel fit, a picture wider than the screen)
+  home_fade   how far the home screen's backdrop is faded towards bg (0-1)
+  page_fade   the same behind the list pages, where text is written straight onto it
+The home screen's backdrop is stored with 256 colours (one byte a pixel).
 """
+from pathlib import Path
+
 
 THEMES = {
     "panels": {
@@ -59,7 +73,31 @@ THEMES = {
         "alert": "#e3402c", "text": "#263248", "text2": "#66758c", "success": "#3ea84a",
         "deep": "#dfe5ef", "dim": "#a8b0c0", "bg": "#f4f0e6",
     },
+    "zelda40": {
+        "name": "Zelda 40th Anniversary", "style": "legend", "font": "NotoSerif-Bold.ttf", "layout": "home",
+        "primary": "#f2c94c", "frame1": "#3c8c34", "frame2": "#2a6a2a", "block": "#b38a2e",
+        "alert": "#c0452f", "text": "#f7edc6", "text2": "#d2c08a", "success": "#a4e060",
+        "deep": "#12361a", "dim": "#55704a", "bg": "#0b2412",
+        "backdrop": {"image": "zelda40/background.png", "fit": "cover", "scroll": 0,
+                     "home_fade": 0.15, "page_fade": 0.62},
+    },
+    "pokemon": {
+        "name": "Pokemon Generations", "style": "pocket", "font": "kernel", "layout": "home",
+        "primary": "#f8c030", "frame1": "#e3402c", "frame2": "#3a6bc4", "block": "#59b7e8",
+        "alert": "#e3402c", "text": "#263248", "text2": "#56657c", "success": "#3ea84a",
+        "deep": "#f8f8f8", "dim": "#a8b0c0", "bg": "#f4f0e6",
+        "backdrop": {"image": "pokemon/panorama.png", "fit": "pixel", "y": 48, "page": (336, 40),
+                     "scroll": 3, "home_fade": 0.0, "page_fade": 0.68},
+    },
 }
+
+ART_DIR = Path(__file__).resolve().parent.parent.parent / "official-art"
+
+
+def backdrop_path(theme):
+    """The theme's backdrop picture, or None if it has none. (It may not exist.)"""
+    b = theme.get("backdrop")
+    return ART_DIR / b["image"] if b else None
 
 DEFAULT = "panels"
 

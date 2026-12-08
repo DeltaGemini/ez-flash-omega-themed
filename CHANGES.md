@@ -134,3 +134,27 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   `/SAVER`, `/RTS`, `/CHEAT` and `/PATCH` at the card's root. Every kernel on the card then
   shares one set of saves. Before this, games started without their saves on a card set up by
   DS Style (the kernel made new blank ones in `/SAVER`). `/SYSTEM` is created if missing.
+
+## Save backups
+
+- `source/ezkernel.c`: `Backup_save` runs when a game starts with an existing save: the save is
+  copied to `/SYSTEM/SAVER/BACKUP/<save name>.1`, the older copies move up to `.5`, the oldest
+  goes. Blank saves and saves the same as `.1` aren't copied. The copy is written to `.new` in
+  full before anything is renamed.
+
+## Backdrops: Zelda 40th Anniversary and Pokemon Generations
+
+- `tools/themes.py`: the `backdrop` setting (a picture in `../official-art`, outside the
+  repository, with its fit, fades and panning) and two themes that use it; `backdrop_path`.
+- `tools/make_art.py`: `HOMEBG` (the home screen's backdrop, 144 rows high, 256 colours), the
+  pages, Recently played and the splash drawn over the faded backdrop, slim row labels on a
+  plate; `THEME_BG`, `THEME_BG_W` and `THEME_BG_SCROLL` in the palette header. The pocket
+  splash puts a long theme name's last words on the small line.
+- `tools/png2h.py`: `HOMEBG` is written as a byte a pixel plus its 256 colours.
+- `source/home.c`: with a backdrop, the rows are drawn into Vcache with `BG_KEY` (bit 15, which
+  no picture or colour uses) where the background shows, and `Compose` puts them on the screen
+  with the backdrop in those pixels, so redraws no longer flicker. A backdrop wider than the
+  screen pans a pixel every `THEME_BG_SCROLL` frames, to its end and back, rewriting only its
+  own pixels. The selected game's title goes on a plate. Themes without one draw as before.
+- `build.sh`: `themes` skips a theme whose backdrop picture is missing.
+- `tools/preview.py`: the home screen mock-up draws the backdrop.

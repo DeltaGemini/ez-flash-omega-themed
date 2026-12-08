@@ -226,9 +226,9 @@ def carousel_screen(folder, sel):
     return im
 
 
-def home_screen(card, sel_row, sel_item, nor_names):
+def home_screen(card, sel_row, sel_item, nor_names, bg_off=0):
     """What home.c draws, from the card's library (the NOR row from nor_names, as the PC can't
-    read the cart's NOR flash)."""
+    read the cart's NOR flash). With a backdrop (HOMEBG), bg_off is how far it has panned."""
     import make_covers as M
     pics, lib_rows = M.read_library(card / M.LIBRARY)
     games = {g[0]: g for _, gs in lib_rows for g in gs}
@@ -240,6 +240,10 @@ def home_screen(card, sel_row, sel_item, nor_names):
     radius = int(re.search(r"THEME_ROUND\s+(\d+)", PALETTE.read_text()).group(1))
     BIG, SLIM, BIG_H, SLIM_H = 64, 20, 81, 25
     im = Image.new("RGB", (240, 160), C["SP_BG"])
+    backdrop = (ART / "HOMEBG.png").exists()
+    if backdrop:
+        bg = Image.open(ART / "HOMEBG.png").convert("RGB")
+        im.paste(bg.crop((bg_off, 0, bg_off + 240, 144)), (0, 16))
     im.paste(art("HOMEHEAD"), (0, 0))
     lab_big, lab_slim = Image.open(ART / "HOMELABELS.png").convert("RGB"), Image.open(ART / "HOMELABELS2.png").convert("RGB")
     ic_big, ic_slim = Image.open(ART / "HOMEICONS.png").convert("RGB"), Image.open(ART / "HOMEICONS2.png").convert("RGB")
@@ -307,7 +311,11 @@ def home_screen(card, sel_row, sel_item, nor_names):
                     for l, ln in enumerate(lines[:4]):
                         text(im, ln, x + (BIG - len(ln) * 6) // 2, y + 8 + l * 13, C["SP_TEXT"])
             if gs:
-                text(im, gs[sel][2][:32], 46, y + BIG + 5, C["SP_TEXT"])
+                t = gs[sel][2][:32]
+                if backdrop:       # Plate_text in home.c
+                    d.rectangle((43, y + BIG + 3, min(239, 43 + len(t) * 6 + 5), y + BIG + 17), fill=C["SP_DEEP"])
+                    d.rectangle((43, y + BIG + 17, min(239, 43 + len(t) * 6 + 5), y + BIG + 17), fill=C["SP_BLOCK"])
+                text(im, t, 46, y + BIG + 5, C["SP_TEXT"])
             y += BIG_H + 1
         else:
             d.rectangle((0, y + 2, 3, y + SLIM_H - 3), fill=col)
@@ -373,8 +381,9 @@ def main():
     if HOME:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         nor = ["Golden Sun.gba", "Advance Wars.gba", "Metroid Fusion (U) [!].gba"]
+        wide = Image.open(ART / "HOMEBG.png").width if (ART / "HOMEBG.png").exists() else 240
         for k, (r, i) in enumerate([(1, 6), (0, 0), (2, 3), (3, 1)]):
-            shots[f"home{k}"] = home_screen(HOME, r, i, nor)
+            shots[f"home{k}"] = home_screen(HOME, r, i, nor, (wide - 240) * k // 3)
     for n, im in shots.items():
         im.save(OUT / f"{n}.png")
     cols, s = 2, 2
