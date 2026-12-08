@@ -294,6 +294,7 @@ wram_2000000:
 save_exit:
 	mov 	r0,#0x0
 	bl 		SetRampage
+	bl		Save_fade		@;7-second wait for the cart to copy the state to the card
 
 	BL 		Restore_	
 	ldmfd	sp!,{r0-r10,lr}
@@ -532,6 +533,52 @@ register_list:
 	.align
 @;------------------------------------------------	
 
+	.align
+@;===================================================
+@; Save_fade (this fork): once a save state is written, the game stays frozen while the screen
+@; fades from dark back to normal over SAVE_FADE_FRAMES (7 seconds at 60 frames a second). The
+@; cart copies the state to the .rts file on the SD card on its own, and nothing tells the game
+@; when that has finished, so this is a wait, not a check: switch off only once the game moves.
+@; Windows are switched off for the fade (so it covers the whole screen) and sound is muted;
+@; DISPCNT, BLDCNT and the sound enables are put back. BLDY can't be read, so it is left at 0.
+@; Uses r0-r7. Interrupts are already off.
+SAVE_FADE_FRAMES = 420
+Save_fade:
+	mov		r0,#0x4000000
+	ldrh	r4,[r0,#REG_DISPCNT]
+	ldrh	r5,[r0,#REG_BLDCNT]
+	ldrh	r6,[r0,#0x80]			@;SOUNDCNT_L
+	ldrh	r7,[r0,#0x82]			@;SOUNDCNT_H
+	bic		r1,r4,#0xE000			@;windows off
+	strh	r1,[r0,#REG_DISPCNT]
+	mov		r1,#0xFF				@;darken BG0-3, sprites and backdrop
+	strh	r1,[r0,#REG_BLDCNT]
+	bic		r1,r6,#0xFF00			@;tone channels off left and right
+	strh	r1,[r0,#0x80]
+	bic		r1,r7,#0x3300			@;sample channels off left and right
+	strh	r1,[r0,#0x82]
+	mov		r3,#SAVE_FADE_FRAMES
+fade_frame:
+	mov		r2,#39
+	mul		r1,r3,r2
+	lsr		r1,r1,#10				@;frames left * 16 / 420: 15 down to 0
+	strh	r1,[r0,#REG_BLDY]
+fade_wait_out:						@;one frame: leave line 160, then come back to it
+	ldrh	r1,[r0,#REG_VCOUNT]
+	cmp		r1,#160
+	beq		fade_wait_out
+fade_wait_in:
+	ldrh	r1,[r0,#REG_VCOUNT]
+	cmp		r1,#160
+	bne		fade_wait_in
+	subs	r3,r3,#1
+	bne		fade_frame
+	strh	r3,[r0,#REG_BLDY]		@;0
+	strh	r5,[r0,#REG_BLDCNT]
+	strh	r4,[r0,#REG_DISPCNT]
+	strh	r6,[r0,#0x80]
+	strh	r7,[r0,#0x82]
+	bx		lr
 	.align	
 S_RTS_FLAG:
  	.byte  'E','Z','-','O','m','e','g','a','R','T','C','F','I','L','E','.'

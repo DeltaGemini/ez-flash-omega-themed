@@ -161,6 +161,15 @@ without playing, never pushes the good copies out. The new copy is written in fu
 old ones move, so a full card loses nothing. To restore one, copy it back to `/SYSTEM/SAVER/`
 and rename it to end in `.sav` (`.esv` for Game Boy and NES games).
 
+## Save states
+
+With save states on (ADDON), saving a state freezes the game and fades the screen from dark back
+to normal over 7 seconds. Switch off only once the game is moving again: the cart copies the
+state to `/SYSTEM/RTS/<game>.rts` on the SD card in the background, and the game can't tell when
+that has finished, so the 7 seconds are a safe margin rather than a check. Change
+`SAVE_FADE_FRAMES` in `source/gba_rts_only.s` and `source/gba_rts_patch.s` (60 a second) to make
+it longer or shorter. Not yet tried on the cart.
+
 ## Installing on the cart
 
 1. Copy `ezkernel.bin` to the root of the SD card.

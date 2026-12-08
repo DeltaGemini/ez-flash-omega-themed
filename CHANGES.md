@@ -166,3 +166,13 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   primary colour unless a theme gives one. Pocket and Pokemon Generations give red: their
   yellow primary couldn't be read as text on cream. `SP_HIGHLIGHT` in the generated palette;
   `gl_color_selected` uses it.
+
+## Save states: a 7-second wait
+
+- `source/gba_rts_only.s`, `source/gba_rts_patch.s` (the code patched into a game for save
+  states, cheats, sleep and reset): `Save_fade`. After a save state is written, the game stays
+  frozen and the screen fades from dark back to normal over 7 seconds (`SAVE_FADE_FRAMES`, 420
+  frames), with sound muted. The cart copies the state to the `.rts` file on the SD card by
+  itself and the game can't tell when that's done, so this is a wait to switch off after, not a
+  check. Windows are off during the fade; `DISPCNT`, `BLDCNT` and the sound enables are put back,
+  `BLDY` (which can't be read) is left at 0. Replaces the full patch's short delay loop.
