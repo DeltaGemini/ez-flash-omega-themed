@@ -9,16 +9,16 @@ Definitive Edition, which uses a different kernel.
 
 ## Status
 
-- **Home screen:** rows of covers, NOR, GBA, GB/GBC and SYSTEM, instead of folders. Not yet
-  tried on the cart.
-- **Themes:** five, picked on the GBA from the card's `THEMES` folder (theme switching and the
-  first themes tried on the cart).
+- **Home screen:** rows of covers, NOR, GBA, GB/GBC and SYSTEM, instead of folders (tried on
+  the cart).
+- **Themes:** seven, picked on the GBA from the card's `THEMES` folder (all tried on the cart,
+  the 1.54 MB Pokemon Generations included).
 - **Covers** from the card's own box art, converted ahead of time (tried on the cart).
 - Everything else is K1.10's: the game menu, save types, cheats, NOR writing, settings.
 
 ## Home screen
 
-All five themes open on a home screen instead of the folder list:
+All seven themes open on a home screen instead of the folder list:
 
 | Row | Holds |
 | --- | --- |
