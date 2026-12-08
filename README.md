@@ -168,7 +168,7 @@ to normal over 7 seconds. Switch off only once the game is moving again: the car
 state to `/SYSTEM/RTS/<game>.rts` on the SD card in the background, and the game can't tell when
 that has finished, so the 7 seconds are a safe margin rather than a check. Change
 `SAVE_FADE_FRAMES` in `source/gba_rts_only.s` and `source/gba_rts_patch.s` (60 a second) to make
-it longer or shorter. Not yet tried on the cart.
+it longer or shorter. Tried on the cart: the fade shows and the state is kept.
 
 Games in NOR get this code when they're written to NOR, so a game written by an older build
 keeps the old one (a short freeze, no fade) until it's deleted from NOR and written again.
