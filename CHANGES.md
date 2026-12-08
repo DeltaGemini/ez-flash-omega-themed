@@ -158,3 +158,11 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   own pixels. The selected game's title goes on a plate. Themes without one draw as before.
 - `build.sh`: `themes` skips a theme whose backdrop picture is missing.
 - `tools/preview.py`: the home screen mock-up draws the backdrop.
+
+## Highlight colour
+
+- `tools/themes.py`: a `highlight` colour for highlighted text (the chosen item in menus and
+  settings, Help's key names, the theme picker's chosen theme, the carousel's big name); the
+  primary colour unless a theme gives one. Pocket and Pokemon Generations give red: their
+  yellow primary couldn't be read as text on cream. `SP_HIGHLIGHT` in the generated palette;
+  `gl_color_selected` uses it.

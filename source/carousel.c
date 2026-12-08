@@ -123,19 +123,19 @@ static void Show_name(const char *name)
 	if(Is_ascii(title)) {
 		n = Split_title(title, line, 18);
 		if(title[n]) {
-			Text2x(line, (240 - strlen(line) * 12) / 2, 30, SP_PRIMARY);
+			Text2x(line, (240 - strlen(line) * 12) / 2, 30, SP_HIGHLIGHT);
 			Copy_text(line, title + n, 18);
-			Text2x(line, (240 - strlen(line) * 12) / 2, 58, SP_PRIMARY);
+			Text2x(line, (240 - strlen(line) * 12) / 2, 58, SP_HIGHLIGHT);
 		}
 		else
-			Text2x(line, (240 - strlen(line) * 12) / 2, 44, SP_PRIMARY);
+			Text2x(line, (240 - strlen(line) * 12) / 2, 44, SP_HIGHLIGHT);
 	}
 	else {
 		n = Split_title(title, line, 36);
-		DrawHZText12(line, 0, (240 - strlen(line) * 6) / 2, 44, SP_PRIMARY, 1);
+		DrawHZText12(line, 0, (240 - strlen(line) * 6) / 2, 44, SP_HIGHLIGHT, 1);
 		if(title[n]) {
 			Copy_text(line, title + n, 36);
-			DrawHZText12(line, 0, (240 - strlen(line) * 6) / 2, 60, SP_PRIMARY, 1);
+			DrawHZText12(line, 0, (240 - strlen(line) * 6) / 2, 60, SP_HIGHLIGHT, 1);
 		}
 	}
 }
@@ -177,7 +177,7 @@ static void Show_strip(u32 sel)
 		u32 x = MID_X + k * SLOT_STEP, is_dir;
 		u16 *pic;
 		if(idx < 0 || idx >= (s32)total) continue;
-		if(k == 0) Clear(x - 2, THUMB_Y - 2, THUMB + 4, THUMB + 4, SP_PRIMARY, 1);
+		if(k == 0) Clear(x - 2, THUMB_Y - 2, THUMB + 4, THUMB + 4, SP_HIGHLIGHT, 1);
 		pic = Thumb(idx, sel);
 		if(!pic) {
 			Name_of(idx, &is_dir);

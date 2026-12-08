@@ -121,7 +121,7 @@ def with_menu(im):
     im.paste(art("MENU"), (56, 25))
     items = ["Clean boot", "Boot with addon", "Save type", "Write to NOR", "Cheats"]
     for i, s in enumerate(items):
-        text(im, s, 60, 30 + i * 14, C["SP_PRIMARY"] if i == 0 else TEXT)
+        text(im, s, 60, 30 + i * 14, C["SP_HIGHLIGHT"] if i == 0 else TEXT)
     rect(im, 60, 117, 55, 14, MENU_BTN)
     rect(im, 125, 117, 55, 14, MENU_BTN)
     text(im, "  OK", 60, 118, TEXT)
@@ -360,7 +360,7 @@ def main():
     help_ = art("HELP")
     for i, (k, v) in enumerate([("START  :", "Recently played"), ("SELECT :", "Settings"),
                                 ("L + A  :", "Delete file"), ("L+START:", "Thumbnails")]):
-        text(help_, k, 3, 20 + i * 15, C["SP_PRIMARY"])
+        text(help_, k, 3, 20 + i * 15, C["SP_HIGHLIGHT"])
         text(help_, v, 52, 20 + i * 15, TEXT)
     shots["help"] = help_
     covs = [read_cov(p) for p in sys.argv[1:]]

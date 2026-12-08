@@ -192,7 +192,7 @@ void Theme_picker(void)
 		sprintf(path, "%s/%s", THEME_DIR, themes[sel].name);
 		Show_name(name, themes[sel].name, 39);
 		Theme_screen("Change theme");
-		Message(0, name, SP_PRIMARY);
+		Message(0, name, SP_HIGHLIGHT);
 		err = Check_kernel(path, &size);
 		if(err) {
 			Message(2, err, SP_ALERT);

@@ -3,7 +3,10 @@
 Each colour has a role, used the same way in the artwork (tools/make_art.py) and by the
 kernel (source/theme_palette.h, written by make_art.py):
 
-  primary   selection bar, the lit tab, highlighted menu items, big titles
+  primary   selection bar, the lit tab, big titles
+  highlight highlighted text: the chosen item in menus and settings, Help's key names
+            (the primary colour unless given: give one when primary is too light to read as
+            text on the background)
   frame1    the main frame colour: header rule, elbows, menu border
   frame2    the second frame colour: other tabs and bars
   block     small accent blocks and bars
@@ -69,6 +72,7 @@ THEMES = {
     },
     "pocket": {
         "name": "Pocket", "style": "pocket", "font": "kernel", "layout": "home",
+        "highlight": "#d8301e",       # the yellow primary can't be read as text on cream
         "primary": "#f8c030", "frame1": "#e3402c", "frame2": "#3a6bc4", "block": "#59b7e8",
         "alert": "#e3402c", "text": "#263248", "text2": "#66758c", "success": "#3ea84a",
         "deep": "#dfe5ef", "dim": "#a8b0c0", "bg": "#f4f0e6",
@@ -83,6 +87,7 @@ THEMES = {
     },
     "pokemon": {
         "name": "Pokemon Generations", "style": "pocket", "font": "kernel", "layout": "home",
+        "highlight": "#d8301e",       # the yellow primary can't be read as text on cream
         "primary": "#f8c030", "frame1": "#e3402c", "frame2": "#3a6bc4", "block": "#59b7e8",
         "alert": "#e3402c", "text": "#263248", "text2": "#56657c", "success": "#3ea84a",
         "deep": "#f8f8f8", "dim": "#a8b0c0", "bg": "#f4f0e6",

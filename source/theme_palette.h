@@ -11,6 +11,7 @@
 #define THEME_BG_SCROLL 0  // 0: still; n: it pans a pixel every n frames
 
 #define SP_PRIMARY  RGB(31,19, 0)   // #ff9900
+#define SP_HIGHLIGHT RGB(31,19, 0)   // #ff9900
 #define SP_FRAME1   RGB(25,19,25)   // #cc99cc
 #define SP_FRAME2   RGB(19,19,31)   // #9999ff
 #define SP_BLOCK    RGB(31,25,19)   // #ffcc99

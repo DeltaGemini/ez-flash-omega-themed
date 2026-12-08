@@ -97,7 +97,7 @@ u16 gl_cheat_on;
 
 //----------------------------------------
 // Starship Panels colours (see theme.h)
-u16 gl_color_selected     = SP_PRIMARY;   // highlighted item in menus and settings
+u16 gl_color_selected     = SP_HIGHLIGHT; // highlighted text: the item in menus and settings
 u16 gl_color_text         = SP_TEXT;
 u16 gl_color_selectBG_sd  = SP_PRIMARY;   // selection bar, SD list
 u16 gl_color_selectBG_nor = SP_FRAME1;    // selection bar, NOR list
