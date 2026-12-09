@@ -17,8 +17,10 @@ slow on the GBA: the kernel opens it once and keeps its index.
 Where art is looked for, first match wins:
   covers  <ROM's folder>/media/box2d/, then box2dfront/
   logos   <ROM's folder>/media/wheel/
-  then the same in each folder above the ROM's. Art named exactly like the ROM wins; failing
-  that, art whose name matches with the tags taken off both.
+  then the same in each folder above the ROM's, then in each --art folder given for the ROM's
+  file type, in order. Art named exactly like the ROM wins; failing that, art whose name matches
+  with the tags taken off both. A picture that can't be read whole (empty or cut short, as a
+  damaged card leaves them) is skipped and listed, so the next place is tried.
 
 The file (all numbers little-endian; names and paths in code page 936, GBK, as the kernel
 sees them, characters it can't hold as "?"):
@@ -38,7 +40,9 @@ Art is compared by name, size and date, not by "newer than the library": copied 
 keep their old dates. --remove-old deletes picture files earlier versions wrote
 into media/omega/ folders (.cov, .cvs, .whl and per-folder pictures.pak), nothing else.
 
-Usage: tools/make_covers.py CARD_ROOT [--dry-run] [--force] [--remove-old]
+Usage: tools/make_covers.py CARD_ROOT [--art EXTS=MEDIA_FOLDER ...] [--dry-run] [--force] [--remove-old]
+  --art gba="/path/media/Game Boy Advance" looks in that folder's box2d/, box2dfront/ and
+  wheel/ for .gba ROMs' art; --art gb,gbc=FOLDER for several types.
 """
 import argparse
 import os
@@ -94,8 +98,23 @@ def title_of(rom: Path) -> str:
     return strip_tags(rom.stem) or rom.stem
 
 
+BROKEN = {}  # art path -> why it can't be read; each file is checked once
+
+
+def readable(p: Path) -> bool:
+    if p not in BROKEN:
+        try:
+            with Image.open(p) as im:
+                im.load()
+            BROKEN[p] = None
+        except Exception as e:  # PIL raises many kinds for a cut-short file
+            BROKEN[p] = f"{p.stat().st_size} bytes, {type(e).__name__}"
+    return BROKEN[p] is None
+
+
 class ArtIndex:
-    """The art in some folders of one media folder, by exact name and by name without tags."""
+    """The readable art in some folders of one media folder, by exact name and by name
+    without tags."""
 
     def __init__(self, media: Path, subdirs):
         self.exact, self.loose = {}, {}
@@ -104,7 +123,7 @@ class ArtIndex:
             if not d.is_dir():
                 continue
             for p in sorted(d.iterdir()):
-                if p.suffix.lower() in ART_EXTS and p.is_file():
+                if p.suffix.lower() in ART_EXTS and p.is_file() and readable(p):
                     self.exact.setdefault(p.stem, p)
                     self.loose.setdefault(strip_tags(p.stem).lower(), p)
 
@@ -239,7 +258,16 @@ def main():
     ap.add_argument("--force", action="store_true", help="remake the library even if up to date")
     ap.add_argument("--remove-old", action="store_true",
                     help="delete picture files earlier versions wrote into media/omega folders")
+    ap.add_argument("--art", action="append", default=[], metavar="EXTS=FOLDER",
+                    help="more art: a media folder (holding box2d/, wheel/) for these ROM types")
     a = ap.parse_args()
+    extra = []  # (extensions, ArtIndex per kind)
+    for spec in a.art:
+        exts, sep, folder = spec.partition("=")
+        folder = Path(folder).expanduser()
+        if not sep or not folder.is_dir():
+            sys.exit(f"--art {spec}: expected EXTS=FOLDER, an existing folder")
+        extra.append(({"." + e.strip().lstrip(".").lower() for e in exts.split(",")}, folder))
     root = a.card.resolve()
     if not root.is_dir():
         sys.exit(f"{root}: not a folder")
@@ -253,9 +281,20 @@ def main():
             if key not in indexes:
                 indexes[key] = ArtIndex(folder / "media", subdirs)
             art = indexes[key].find(rom.stem)
-            if art or folder == root:
+            if art:
                 return art
+            if folder == root:
+                break
             folder = folder.parent
+        for exts, media in extra:
+            if rom.suffix.lower() in exts:
+                key = (media, subdirs)
+                if key not in indexes:
+                    indexes[key] = ArtIndex(media, subdirs)
+                art = indexes[key].find(rom.stem)
+                if art:
+                    return art
+        return None
 
     roms = []
     for p in sorted(root.rglob("*")):
@@ -314,7 +353,8 @@ def main():
                 notes.append("-")
             else:
                 st = x.stat()
-                notes.append(f"{x.relative_to(root).as_posix()}:{st.st_size}:{int(st.st_mtime)}")
+                name = x.relative_to(root).as_posix() if x.is_relative_to(root) else x.as_posix()
+                notes.append(f"{name}:{st.st_size}:{int(st.st_mtime)}")
         return "|".join(notes)
 
     listing = "\n".join(f"{label}\t{p}\t{art_note(h)}" for label, gs in rows for h, p, _ in gs)
@@ -354,6 +394,12 @@ def main():
         print(f"  no box art: {m}")
     for m in problems:
         print(f"  {m}")
+    broken = sorted(p for p, why in BROKEN.items() if why)
+    if broken:
+        print(f"  unreadable pictures, skipped: {len(broken)}")
+        for p in broken:
+            name = p.relative_to(root).as_posix() if p.is_relative_to(root) else p.as_posix()
+            print(f"  unreadable: {name} ({BROKEN[p]})")
 
 
 if __name__ == "__main__":

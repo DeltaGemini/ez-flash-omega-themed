@@ -134,6 +134,16 @@ rewrites the file when something changed. It lists the ROMs it found no box art 
 it finds one that's empty or cut short (as a card pulled out too soon leaves it). Eject the card
 before taking it out.
 
+Art the script can't read whole (empty or cut short, as a damaged card leaves it) is
+skipped and listed. To take art from another place, such as a frontend's media folders on the
+computer, give `--art` with the ROM types it's for; those folders are tried after the card's:
+
+```bash
+M=/mnt/GameDrive/RetroGaming/RetroArch/media
+python3 tools/make_covers.py /run/media/daryl/boot --art gba="$M/Game Boy Advance" \
+    --art gb,gbc="$M/Game Boy Color" --art gb,gbc="$M/Game Boy"
+```
+
 No computer to hand? `tools/library_from_list.py library.lst` makes `library.pak` again from
 the list beside it (copied off the card with a phone, say), without covers: the games come
 back with their titles in tiles. Put it back in `media/omega/` and run `make_covers.py` later.
