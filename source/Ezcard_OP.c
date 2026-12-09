@@ -76,6 +76,13 @@ u32 IWRAM_CODE Wait_SD_Response()
 	}	
 }
 // --------------------------------------------------------------------
+// A read or write the cart doesn't confirm (Wait_SD_Response times out) is tried again, and
+// reported to FatFs as an error if it never succeeds. K1.10 copied the cart's buffer anyway
+// after a failed read and always answered "done", so FatFs took whatever the buffer showed (it
+// shows NOR flash when the card hasn't answered) for a sector, changed it and wrote it back:
+// that put junk into /SYSTEM/SAVER's entries and the allocation bitmap on a card here.
+#define SD_TRIES 5
+
 u32 IWRAM_CODE Read_SD_sectors(u32 address,u16 count,u8* SDbuffer)
 {
 	SD_Enable();
@@ -83,10 +90,11 @@ u32 IWRAM_CODE Read_SD_sectors(u32 address,u16 count,u8* SDbuffer)
 	u16 i;
 	u16 blocks;
 	u32 res;
-	u32 times=2;
+	u32 times;
 	for(i=0;i<count;i+=4)
 	{
 		blocks = (count-i>4)?4:(count-i);
+		times = SD_TRIES;
 			
 	read_again:
 		*(vu16 *)0x9fe0000 = 0xd200;
@@ -107,7 +115,9 @@ u32 IWRAM_CODE Read_SD_sectors(u32 address,u16 count,u8* SDbuffer)
 			{
 				delay(5000);
 				goto read_again;
-			}			
+			}
+			SD_Disable();
+			return 1;	// RES_ERROR: don't hand FatFs the buffer's leftovers
 		}
 		dmaCopy((void*)0x9E00000, SDbuffer+i*512, blocks*512);
 	}
@@ -115,17 +125,20 @@ u32 IWRAM_CODE Read_SD_sectors(u32 address,u16 count,u8* SDbuffer)
 	return 0;
 }
 // --------------------------------------------------------------------
-u32 IWRAM_CODE Write_SD_sectors(u32 address,u16 count, u8* SDbuffer)
+u32 IWRAM_CODE Write_SD_sectors(u32 address,u16 count, const u8* SDbuffer)
 {
 	SD_Enable();
 	SD_Read_state();
 	u16 i;
 	u16 blocks;
 	u32 res;
+	u32 times;
 	for(i=0;i<count;i+=4)
 	{
 		blocks = (count-i>4)?4:(count-i);
+		times = SD_TRIES;
 			
+	write_again:
 		dmaCopy( SDbuffer+i*512,(void*)0x9E00000, blocks*512);	
 		*(vu16 *)0x9fe0000 = 0xd200;
 		*(vu16 *)0x8000000 = 0x1500;
@@ -136,7 +149,21 @@ u32 IWRAM_CODE Write_SD_sectors(u32 address,u16 count, u8* SDbuffer)
 		*(vu16 *)0x9640000 = 0x8000+blocks;
 		*(vu16 *)0x9fc0000 = 0x1500;
 				
-		res = Wait_SD_Response();						
+		res = Wait_SD_Response();
+		if(res==1)
+		{
+			times--;
+			if(times)
+			{
+				delay(5000);
+				SD_Enable();
+				SD_Read_state();
+				goto write_again;	// the same sectors again: harmless if the first went through
+			}
+			delay(3000);
+			SD_Disable();
+			return 1;	// RES_ERROR
+		}
 	}
 	delay(3000);
 	SD_Disable();

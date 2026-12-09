@@ -226,3 +226,15 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   asked for a name the first time the home screen opens.
 - `tools/make_art.py`: a Users icon (two figures) first in `HOMEICONS` and `HOMEICONS2`;
   `tools/png2h.py` and `tools/preview.py` know the sixth icon.
+
+## SD reads and writes that fail are reported
+
+- `source/Ezcard_OP.c`: `Read_SD_sectors` and `Write_SD_sectors` try a transfer the cart doesn't
+  confirm (`Wait_SD_Response` times out) up to 5 times, then answer FatFs with an error. K1.10
+  tried a read twice and then copied the cart's buffer anyway, and never checked writes; both
+  always answered "done". On a card here that let FatFs take a failed read's leftovers (NOR
+  flash contents) for a sector of `/SYSTEM/SAVER`, put a second `Favourites.txt` in what looked
+  like free entries, and write the sector back: three sectors of junk over the folder's
+  entries, one save's name lost, and about 40 saves' clusters shown as free in the allocation
+  bitmap. Now a failed read makes the FatFs call fail (FatFs drops the sector rather than
+  writing it back), so the kernel's own error messages appear instead.
