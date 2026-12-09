@@ -113,6 +113,10 @@ described at the top of `make_covers.py`. Run it again after adding games or art
 rewrites the file when something changed. It lists the ROMs it found no box art for. It checks the library it wrote is whole, and makes it again if
 it finds one that's empty or cut short (as a card pulled out too soon leaves it). Eject the card
 before taking it out.
+
+No computer to hand? `tools/library_from_list.py library.lst` makes `library.pak` again from
+the list beside it (copied off the card with a phone, say), without covers: the games come
+back with their titles in tiles. Put it back in `media/omega/` and run `make_covers.py` later.
 `--remove-old` deletes picture files earlier versions wrote. Folders named `media` are hidden
 from the GBA's browser.
 

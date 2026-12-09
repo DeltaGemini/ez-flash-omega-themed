@@ -198,4 +198,6 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   longer counts as up to date, even when `library.lst` matches (a card taken out before the
   computer finished writing left a 0-byte library and a whole list, so the home screen had only
   the NOR and SYSTEM rows and the script kept saying "up to date"). Both files are written with
-  `fsync`, then `os.sync()`, and the library is checked after writing.
+  `fsync`, then `os.sync()`, and the library is checked after writing.- `tools/library_from_list.py` added: makes `library.pak` from `library.lst` alone, without
+  covers, for when there's no computer to run `make_covers.py` on the card.
+
