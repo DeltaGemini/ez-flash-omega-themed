@@ -187,3 +187,7 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   started from the SD card by path, as library games are. Their covers, in the NOR row and in
   their own rows, get a corner tag (`SP_ALERT`), matched by file name hash. The header shows
   what SELECT did until the next move. The empty NOR row reads "No NOR games or favourites".
+- Work RAM had only 408 bytes free, so the favourites' paths are kept in `pReadCache` at
+  `RC_FAVS` (0x1D900-0x1F8FF, after the theme picker's area; `source/ezkernel.h`), and read
+  from the file again each time the home screen opens, as other screens use that buffer. The
+  file is read and written with the kernel's `gfile`.

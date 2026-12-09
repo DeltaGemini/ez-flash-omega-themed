@@ -118,11 +118,13 @@ static LIB_GAME *lib_games;
 static u32 sel_row = 0;		// the NOR row when the kernel starts
 static u16 sel_item[10];
 
-static char favs[MAX_FAVS][FAV_PATH] EWRAM_BSS;
+// Work RAM is full, so the favourites' paths live in pReadCache (RC_FAVS), which other
+// screens use too: they're read from the file again each time the home screen opens.
+#define favs       ((char (*)[FAV_PATH])(pReadCache + RC_FAVS))
 static u32 fav_hash[MAX_FAVS];   // the hash of each favourite's file name, as the library's
 static u32 n_favs;
-static u8 favs_read;
-static FIL fav_file EWRAM_BSS;
+extern FIL gfile;
+#define fav_file   gfile
 
 static const char *Base_name(const char *path)
 {
@@ -133,7 +135,6 @@ static const char *Base_name(const char *path)
 static void Read_favs(void)
 {
 	char line[FAV_PATH];
-	favs_read = 1;
 	n_favs = 0;
 	if(f_open(&fav_file, FAVS_FILE, FA_READ) != FR_OK) return;
 	while(n_favs < MAX_FAVS && f_gets(line, sizeof line, &fav_file)) {
@@ -186,7 +187,6 @@ static u32 Fav_allowed(const char *path)
 static void Build_rows(void)
 {
 	u32 i, n = Library_rows(&lib_rows, &lib_games);
-	if(!favs_read) Read_favs();
 	n_rows = 0;
 	rows[n_rows++] = (HROW){ ROW_NOR, LBL_NOR, game_total_NOR + n_favs, 0, SP_FRAME2, "NOR" };
 	for(i = 0; i < n && n_rows < 9; i++) {
@@ -478,6 +478,7 @@ u32 Home_screen(char *path, u32 path_max, u32 *nor_index)
 #if THEME_BG
 	memcpy(bg_pal, gImage_HOMEBG_pal, sizeof bg_pal);
 #endif
+	Read_favs();
 	Build_rows();
 	setRepeat(10, 3);
 	Draw_all();

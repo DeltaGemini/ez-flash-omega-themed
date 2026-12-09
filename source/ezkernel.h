@@ -13,6 +13,7 @@
 //   carousel:  0x16000-0x1ABC7  five 44x44 covers;  0x1AC00-0x1F707  the 160x60 logo
 //   home:      0x18000-0x1A007  a 64x64 cover;      0x1A100-0x1A427  a 20x20 cover
 //   0x1C000-0x1D8FF  theme picker's names (only while it is open; pictures are forgotten after)
+//   0x1D900-0x1F8FF  home: the favourites' paths (32 x 256; read again whenever it opens)
 #define RC_INDEX     0x13000
 #define RC_GAMES     0x16000
 #define RC_COVER     0x18000
@@ -21,6 +22,7 @@
 #define RC_BIG       0x18000
 #define RC_SLIM      0x1A100
 #define RC_THEMES    0x1C000
+#define RC_FAVS      0x1D900
 #define MAX_files     0x200
 #define MAX_folder    0x100
 #define MAX_NOR				0x40
