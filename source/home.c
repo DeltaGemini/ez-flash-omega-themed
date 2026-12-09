@@ -159,14 +159,12 @@ static void Read_favs(void)
 	f_close(&fav_file);
 }
 
-// Writes the file, then reads it back from the card and compares (the cart's sector writes
-// report no errors, so this is the only way to know it's there). 0 if all is well, else a
-// message for the header.
+// Writes the file. 0 if all is well, else a message for the header. The cart's sector
+// reads and writes report failures (Ezcard_OP.c), so FatFs's answers here can be trusted.
 static const char *Save_favs(void)
 {
 	static char msg[40];
-	char line[FAV_PATH];
-	u32 i, n;
+	u32 i;
 	FRESULT res;
 	f_mkdir("/SYSTEM");
 	f_mkdir("/SYSTEM/SAVER");
@@ -176,16 +174,6 @@ static const char *Save_favs(void)
 		if(f_printf(&fav_file, "%s\n", favs[i]) < 0) { f_close(&fav_file); return "NOT SAVED: WRITE ERROR"; }
 	res = f_close(&fav_file);
 	if(res != FR_OK) { sprintf(msg, "NOT SAVED: CLOSE ERROR %u", (unsigned)res); return msg; }
-
-	res = f_open(&fav_file, FAVS_FILE, FA_READ);
-	if(res != FR_OK) { sprintf(msg, "CHECK: OPEN ERROR %u", (unsigned)res); return msg; }
-	for(i = 0; f_gets(line, sizeof line, &fav_file); i++) {
-		n = strlen(line);
-		while(n && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
-		if(i >= n_favs || strcmp(line, favs[i])) break;
-	}
-	f_close(&fav_file);
-	if(i != n_favs) { sprintf(msg, "CHECK FAILED AT LINE %u", (unsigned)i + 1); return msg; }
 	return 0;
 }
 

@@ -50,7 +50,7 @@ nothing moves and an older kernel still finds them. Each other user is a folder,
 `/SYSTEM/USERS/<name>/`, holding its own `SAVER` and `RTS`; deleting that folder deletes the
 user. `/SYSTEM/users.txt` holds the first user's name and who is playing. A game's save is fixed
 when it starts, so switching user can't send a save to the wrong folder.
-Tried on the cart: naming the first user (whose saves were all still found), making a new user and switching between them. Renaming not yet tried.
+Tried on the cart: naming the first user (whose saves were all still found), making a new user and switching between them, and the keyboard. Renaming not yet tried.
 
 ### Favourites
 
@@ -61,7 +61,8 @@ started from the SD card, not written to NOR (the kernel can't put GB/GBC games 
 take no NOR space. They're kept in `/SYSTEM/SAVER/Favourites.txt`, one path a line, up to 32;
 a favourite whose file has moved says "NOT ON THE CARD": add it again from its new place
 and take the old one off.
-Tried on the cart: SELECT added two games and `Favourites.txt` held them afterwards. Not yet checked after switching off.
+Tried on the cart: they are saved and survive switching off. If the file can't be written or
+read, the header says so ("NOT SAVED: ... ERROR n", "FAVOURITES: ERROR n", FatFs's error number).
 
 The rows come from the card's library file (below), so run `make_covers.py` after adding or
 removing games. Games are launched through K1.10's own code, by path, the way Recently played

@@ -191,6 +191,9 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   `RC_FAVS` (0x1D900-0x1F8FF, after the theme picker's area; `source/ezkernel.h`), and read
   from the file again each time the home screen opens, as other screens use that buffer. The
   file is read and written with the kernel's `gfile`.
+- A failed open, write or close when saving shows "NOT SAVED: ... ERROR n" in the header, and a
+  failed read when the home screen opens "FAVOURITES: ERROR n". A trial build also read the file
+  back after saving to compare it; that went once SD writes reported their failures (below).
 
 ## make_covers.py: an empty library is made again
 
