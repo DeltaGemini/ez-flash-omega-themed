@@ -22,14 +22,26 @@ All seven themes open on a home screen instead of the folder list:
 
 | Row | Holds |
 | --- | --- |
-| NOR | the games in the cart's NOR flash; free space in the header and as a bar in the label |
+| NOR | the games in the cart's NOR flash, then your favourites; free space in the header and as a bar in the label |
 | GBA, GB/GBC (NES) | every game on the card for those systems, subfolders included, by title |
 | SYSTEM | Recently played, Themes, Settings, Help, Files (the folder browser) |
 
 The home screen starts on the NOR row. The selected row is large (64×64 covers, the chosen one framed, its title underneath); the
 others are strips of small covers. Rows run off the screen as you move. ↑/↓ change row, ←/→
-move along it, L/R jump four, **A** opens the usual game menu, **START** opens Recently played.
-In Files, **B** in the top folder comes back to the home screen.
+move along it, L/R jump four, **A** opens the usual game menu, **START** opens Recently played,
+**SELECT** adds or removes a favourite (below). In Files, **B** in the top folder comes back to
+the home screen.
+
+### Favourites
+
+Press **SELECT** on a game in the GBA or GB/GBC row to make it a favourite: it's added to the NOR
+row, after the games in NOR, and its cover gets a tag in the top right corner (in its own row
+too). **SELECT** on the game again, or on it in the NOR row, takes it off. Favourites are still
+started from the SD card, not written to NOR (the kernel can't put GB/GBC games in NOR), so they
+take no NOR space. They're kept in `/SYSTEM/SAVER/Favourites.txt`, one path a line, up to 32;
+a favourite whose file has moved says "NOT ON THE CARD": add it again from its new place
+and take the old one off.
+Not yet tried on the cart.
 
 The rows come from the card's library file (below), so run `make_covers.py` after adding or
 removing games. Games are launched through K1.10's own code, by path, the way Recently played

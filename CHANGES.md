@@ -178,3 +178,12 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   `BLDY` (which can't be read) is left at 0. Replaces the full patch's short delay loop.
   A game in NOR has the patch from when it was written there.
 - `source/home.c`: the home screen starts on the NOR row (it started on the first library row).
+
+## Favourites
+
+- `source/home.c`: SELECT on a GBA, GB or GBC game in a library row adds it to the NOR row's
+  end, after the games in NOR, or takes it off; SELECT on a favourite in the NOR row takes it
+  off. Favourites are kept in `/SYSTEM/SAVER/Favourites.txt` (a path a line, at most 32) and
+  started from the SD card by path, as library games are. Their covers, in the NOR row and in
+  their own rows, get a corner tag (`SP_ALERT`), matched by file name hash. The header shows
+  what SELECT did until the next move. The empty NOR row reads "No NOR games or favourites".

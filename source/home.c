@@ -6,7 +6,13 @@
 // row is large, with the chosen game's title under it; the others are strips of small covers.
 // Rows run off the screen: the row above the selected one stays in view at the top.
 // Up/down change row, left/right move along it, L/R jump four, A picks, START opens
-// Recently played.
+// Recently played, SELECT adds or removes a favourite.
+//
+// Favourites: SELECT on a GBA, GB or GBC game in a library row adds it to the NOR row, after
+// the games in NOR; SELECT on a favourite there (or on the game again) takes it off. They are
+// still started from the SD card, by path (GB and GBC games can't be written to NOR), and are
+// kept in /SYSTEM/SAVER/Favourites.txt, a path a line, like Recently play.txt. Favourites
+// have a corner tag on their covers.
 //
 // Home_screen() returns what was picked; ezkernel.c does it with the kernel's own code
 // (a game is launched the way Recently played launches one, by its path).
@@ -21,6 +27,7 @@
 #include <gba_input.h>
 #include <gba_systemcalls.h>
 #include <string.h>
+#include <strings.h>
 #include <stdio.h>
 
 #include "ff.h"
@@ -82,6 +89,11 @@ extern u32 gl_norOffset;
 #define SLIM_STEP  24
 #define NOR_SIZE   0x4000000    // the cart's NOR flash: 64 MB
 
+#define MAX_FAVS   32
+#define FAV_PATH   256
+#define FAVS_FILE  "/SYSTEM/SAVER/Favourites.txt"
+#define TAG        9            // the favourite tag on a big cover; 5 on a small one
+
 #define BIG_BUF    ((u8*)pReadCache + RC_BIG)
 #define SLIM_BUF   ((u8*)pReadCache + RC_SLIM)
 
@@ -106,11 +118,77 @@ static LIB_GAME *lib_games;
 static u32 sel_row = 0;		// the NOR row when the kernel starts
 static u16 sel_item[10];
 
+static char favs[MAX_FAVS][FAV_PATH] EWRAM_BSS;
+static u32 fav_hash[MAX_FAVS];   // the hash of each favourite's file name, as the library's
+static u32 n_favs;
+static u8 favs_read;
+static FIL fav_file EWRAM_BSS;
+
+static const char *Base_name(const char *path)
+{
+	const char *p = strrchr(path, '/');
+	return p ? p + 1 : path;
+}
+
+static void Read_favs(void)
+{
+	char line[FAV_PATH];
+	favs_read = 1;
+	n_favs = 0;
+	if(f_open(&fav_file, FAVS_FILE, FA_READ) != FR_OK) return;
+	while(n_favs < MAX_FAVS && f_gets(line, sizeof line, &fav_file)) {
+		u32 n = strlen(line);
+		while(n && (line[n - 1] == '\n' || line[n - 1] == '\r' || line[n - 1] == ' ')) line[--n] = 0;
+		if(line[0] != '/') continue;
+		strcpy(favs[n_favs], line);
+		fav_hash[n_favs] = Name_hash(Base_name(line));
+		n_favs++;
+	}
+	f_close(&fav_file);
+}
+
+static u32 Save_favs(void)
+{
+	u32 i, ok = 1;
+	f_mkdir("/SYSTEM");
+	f_mkdir("/SYSTEM/SAVER");
+	if(f_open(&fav_file, FAVS_FILE, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) return 0;
+	for(i = 0; i < n_favs; i++)
+		if(f_printf(&fav_file, "%s\n", favs[i]) < 0) ok = 0;
+	if(f_close(&fav_file) != FR_OK) ok = 0;
+	return ok;
+}
+
+static s32 Fav_find(const char *path)
+{
+	u32 i;
+	for(i = 0; i < n_favs; i++)
+		if(!strcmp(favs[i], path)) return i;
+	return -1;
+}
+
+static void Fav_remove(u32 k)
+{
+	for(; k + 1 < n_favs; k++) {
+		strcpy(favs[k], favs[k + 1]);
+		fav_hash[k] = fav_hash[k + 1];
+	}
+	n_favs--;
+}
+
+// GBA, GB and GBC games can be favourites
+static u32 Fav_allowed(const char *path)
+{
+	const char *dot = strrchr(path, '.');
+	return dot && (!strcasecmp(dot, ".gba") || !strcasecmp(dot, ".gb") || !strcasecmp(dot, ".gbc"));
+}
+
 static void Build_rows(void)
 {
 	u32 i, n = Library_rows(&lib_rows, &lib_games);
+	if(!favs_read) Read_favs();
 	n_rows = 0;
-	rows[n_rows++] = (HROW){ ROW_NOR, LBL_NOR, game_total_NOR, 0, SP_FRAME2, "NOR" };
+	rows[n_rows++] = (HROW){ ROW_NOR, LBL_NOR, game_total_NOR + n_favs, 0, SP_FRAME2, "NOR" };
 	for(i = 0; i < n && n_rows < 9; i++) {
 		HROW r = { ROW_LIB, LBL_TEXT, lib_rows[i].count, lib_rows[i].first, SP_FRAME1, "" };
 		memcpy(r.text, lib_rows[i].label, 7);
@@ -125,18 +203,34 @@ static void Build_rows(void)
 		if(rows[i].count && sel_item[i] >= rows[i].count) sel_item[i] = rows[i].count - 1;
 }
 
+static void Draw_all(void);
+
 static u32 Row_h(u32 r) { return r == sel_row ? BIG_H : SLIM_H; }
 
 // The game's file name hash (for its pictures) and title
 static u32 Item_hash(u32 r, u32 i)
 {
-	if(rows[r].kind == ROW_NOR) return Name_hash((char*)pNorFS[i].filename);
+	if(rows[r].kind == ROW_NOR)
+		return i < game_total_NOR ? Name_hash((char*)pNorFS[i].filename) : fav_hash[i - game_total_NOR];
 	return lib_games[rows[r].first + i].hash;
+}
+
+// 1 if the item is a favourite (going by its file name, so no path is read)
+static u32 Item_fav(u32 r, u32 i)
+{
+	u32 k, h;
+	if(rows[r].kind == ROW_NOR) return i >= game_total_NOR;
+	if(rows[r].kind != ROW_LIB) return 0;
+	h = lib_games[rows[r].first + i].hash;
+	for(k = 0; k < n_favs; k++)
+		if(fav_hash[k] == h) return 1;
+	return 0;
 }
 
 static void Item_title(u32 r, u32 i, char *buf, u32 max)
 {
-	if(rows[r].kind == ROW_NOR) Clean_title(buf, max, (char*)pNorFS[i].filename);
+	if(rows[r].kind == ROW_NOR && i >= game_total_NOR) Clean_title(buf, max, Base_name(favs[i - game_total_NOR]));
+	else if(rows[r].kind == ROW_NOR) Clean_title(buf, max, (char*)pNorFS[i].filename);
 	else if(rows[r].kind == ROW_LIB) Library_string(lib_games[rows[r].first + i].title, buf, max);
 	else { strncpy(buf, sys_names[i], max - 1); buf[max - 1] = 0; }
 }
@@ -222,6 +316,13 @@ static void Label(u32 r, u32 y, u32 big)
 	}
 }
 
+// The favourite tag: a triangle in the cover's top right corner
+static void Fav_tag(u32 x, u32 y, u32 w, u32 size)
+{
+	u32 d;
+	for(d = 0; d < size; d++) Clear(x + w - size + d, y + d, size - d, 1, SP_ALERT, DRAW);
+}
+
 // No cover: the title, word-wrapped, in a framed tile
 static void Placeholder(u32 r, u32 i, u32 x, u32 y)
 {
@@ -249,6 +350,7 @@ static void Cover_big(u32 r, u32 i, u32 x, u32 y, u32 selected)
 		DrawPic((u16*)(BIG_BUF + 8), x, y, BIG, BIG, 0, 0, DRAW);
 	else
 		Placeholder(r, i, x, y);
+	if(Item_fav(r, i)) Fav_tag(x, y, BIG, TAG);
 }
 
 static void Cover_slim(u32 r, u32 i, u32 x, u32 y)
@@ -263,6 +365,7 @@ static void Cover_slim(u32 r, u32 i, u32 x, u32 y)
 		Clear(x, y, SLIM, SLIM, SP_DEEP, DRAW);
 		Frame(x, y, SLIM, SLIM, SP_BLOCK);
 	}
+	if(Item_fav(r, i)) Fav_tag(x, y, SLIM, 5);
 }
 
 static void Draw_row(u32 r, u32 y)
@@ -283,7 +386,7 @@ static void Draw_row(u32 r, u32 y)
 			Plate_text(title, X0, y + BIG + 5, SP_TEXT);
 		}
 		else if(rows[r].kind == ROW_NOR)
-			Plate_text("No games in NOR", X0, y + 26, SP_TEXT2);
+			Plate_text("No NOR games or favourites", X0, y + 26, SP_TEXT2);
 		else
 			Plate_text("No games", X0, y + 26, SP_TEXT2);
 	}
@@ -313,6 +416,47 @@ static void Header(void)
 	if(row->count) sprintf(p, "%s %02u/%02u", row->text, (unsigned)sel_item[sel_row] + 1, (unsigned)row->count);
 	else sprintf(p, "%s", row->text);
 	Text_to(msg, 238 - strlen(msg) * 6, 1, SP_TEXT2, 1);
+}
+
+// A message in the header, in place of the row's count (until the next move)
+static void Header_msg(const char *msg)
+{
+	ClearWithBG((u16*)gImage_HOMEHEAD, 90, 0, 150, 14, 1);
+	Text_to(msg, 238 - strlen(msg) * 6, 1, SP_HIGHLIGHT, 1);
+}
+
+// SELECT: the selected game becomes a favourite, or stops being one
+static void Toggle_fav(void)
+{
+	HROW *row = &rows[sel_row];
+	u32 i = sel_item[sel_row];
+	const char *msg;
+	char path[FAV_PATH];
+	s32 k;
+	if(!row->count) return;
+	if(row->kind == ROW_NOR) {
+		if(i < game_total_NOR) return;      // a game in NOR: delete it from the game menu
+		k = i - game_total_NOR;
+	}
+	else if(row->kind == ROW_LIB) {
+		if(!Library_string(lib_games[row->first + i].path, path, sizeof path) || path[0] != '/')
+			return;
+		if(!Fav_allowed(path)) { Header_msg("GBA, GB AND GBC ONLY"); return; }
+		k = Fav_find(path);
+		if(k < 0) {
+			if(n_favs >= MAX_FAVS) { Header_msg("FAVOURITES FULL"); return; }
+			strcpy(favs[n_favs], path);
+			fav_hash[n_favs] = Name_hash(Base_name(path));
+			n_favs++;
+		}
+	}
+	else return;
+	if(k >= 0) Fav_remove(k);
+	msg = k >= 0 ? "FAVOURITE REMOVED" : "ADDED TO FAVOURITES";
+	if(!Save_favs()) msg = "FAVOURITES NOT SAVED";
+	Build_rows();
+	Draw_all();
+	Header_msg(msg);
 }
 
 static void Draw_all(void)
@@ -368,8 +512,17 @@ u32 Home_screen(char *path, u32 path_max, u32 *nor_index)
 			}
 		}
 		if(down & KEY_START) return HOME_RECENT;
+		if(down & KEY_SELECT) { Toggle_fav(); continue; }
 		if(!(down & KEY_A) || !row->count) continue;
 		if(row->kind == ROW_SYSTEM) return sys_actions[sel_item[sel_row]];
+		if(row->kind == ROW_NOR && sel_item[sel_row] >= game_total_NOR) {
+			const char *fav = favs[sel_item[sel_row] - game_total_NOR];
+			FILINFO fi;
+			if(strlen(fav) >= path_max) continue;
+			if(f_stat(fav, &fi) != FR_OK) { Header_msg("NOT ON THE CARD"); continue; }
+			strcpy(path, fav);
+			return HOME_GAME;
+		}
 		if(row->kind == ROW_NOR) { *nor_index = sel_item[sel_row]; return HOME_NOR; }
 		if(Library_string(lib_games[row->first + sel_item[sel_row]].path, path, path_max) && path[0] == '/')
 			return HOME_GAME;
