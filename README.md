@@ -45,10 +45,13 @@ backdrops aren't ours (below).
 
 1. **Back up your SD card's `/SYSTEM` folder** (your saves are in `/SYSTEM/SAVER` and
    `/SYSTEM/RTS`). This kernel keeps them where K1.10 does, but a copy costs nothing.
-2. Build the kernel and themes (below), or get the `.bin` files from someone who has.
+2. Download `ezkernel.bin` and `THEMES.zip` from the
+   [latest release](https://github.com/DeltaGemini/ez-flash-omega-themed/releases/latest), or
+   build them yourself ([Building](#building)).
 3. Run `tools/make_covers.py` on the card from a computer, so the home screen has its rows and
    covers ([Covers](#covers)).
-4. Copy `ezkernel.bin` to the card's root and the theme `.bin` files to `THEMES/`.
+4. Copy `ezkernel.bin` to the card's root, and unzip `THEMES.zip` there (it holds a `THEMES`
+   folder of theme `.bin` files).
 5. Hold **R** while switching the GBA on ([Installing](#installing-on-the-cart)). The first time
    the home screen opens it asks for your name.
 
