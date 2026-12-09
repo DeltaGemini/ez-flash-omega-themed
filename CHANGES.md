@@ -250,3 +250,13 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
 - `tools/preview.py`: `--nor "A.gba,B.gba"` sets the NOR row's games for `--home`.
 - README: screenshots, a quick start, the status of everything tried on the cart, and example
   paths that aren't one computer's.
+
+## Licence notices
+
+- Each file changed from K1.10 now starts with a notice that it was modified for this project,
+  pointing here (Apache License 2.0, section 4b): `Makefile`, `source/Ezcard_OP.c`,
+  `GBApatch.c`, `draw.c`, `ezkernel.c`, `ezkernel.h`, `lang.c`, `showcht.c`, `gba_rts_only.s`
+  and `gba_rts_patch.s`. `tools/png2h.py` writes one into every picture header it makes, as
+  several replace K1.10's headers of the same name. Comments only: the kernel built is the same,
+  byte for byte.
+- Releases carry `LICENSE` beside the kernel, and inside `THEMES.zip`.

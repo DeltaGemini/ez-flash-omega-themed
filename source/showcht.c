@@ -1,3 +1,6 @@
+/* Modified from the EZ-Flash Omega kernel K1.10 (https://github.com/ez-flash/omega-kernel,
+   Apache License 2.0) for the Starship Panels kernel (https://github.com/DeltaGemini/ez-flash-omega-themed).
+   The changes are described in CHANGES.md. */
 #include <gba_systemcalls.h>
 #include <stdio.h>
 #include <stdlib.h>
