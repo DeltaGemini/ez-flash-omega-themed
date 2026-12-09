@@ -904,8 +904,7 @@ u32 Check_RTS(TCHAR* gamefilename)
 	rtsnamebuf[len-2] = 't';
 	rtsnamebuf[len-1] = 's';	
 	
-	f_mkdir("/SYSTEM"); res = f_mkdir("/SYSTEM/RTS");
-	res=f_chdir("/SYSTEM/RTS");
+	res = User_chdir("RTS");    // the playing user's save states (users.c)
 	if(res != FR_OK){
 		return 0;
 	}

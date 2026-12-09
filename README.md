@@ -24,13 +24,33 @@ All seven themes open on a home screen instead of the folder list:
 | --- | --- |
 | NOR | the games in the cart's NOR flash, then your favourites; free space in the header and as a bar in the label |
 | GBA, GB/GBC (NES) | every game on the card for those systems, subfolders included, by title |
-| SYSTEM | Recently played, Themes, Settings, Help, Files (the folder browser) |
+| SYSTEM | Users, Recently played, Themes, Settings, Help, Files (the folder browser) |
 
 The home screen starts on the NOR row. The selected row is large (64×64 covers, the chosen one framed, its title underneath); the
 others are strips of small covers. Rows run off the screen as you move. ↑/↓ change row, ←/→
 move along it, L/R jump four, **A** opens the usual game menu, **START** opens Recently played,
 **SELECT** adds or removes a favourite (below). In Files, **B** in the top folder comes back to
 the home screen.
+
+### Users
+
+Each user has their own game saves, save backups and save states; favourites, Recently played
+and each game's save type belong to the cart. The playing user's name is at the left of the
+header.
+
+- The first time the home screen opens, it asks for the first user's name.
+- **SYSTEM → Users** lists them: **A** plays as that user, **SELECT** renames, **+ New user**
+  makes one, **B** goes back. Users are deleted on a computer (below).
+- Names are typed on the keyboard: the D-pad moves, **A** types, **B** deletes the last letter
+  (and, with nothing typed, cancels), **SELECT** switches between capitals and small letters,
+  **START** or **OK** finishes. Up to 12 letters, digits, spaces and `- _ & !`.
+
+The first user's saves are where they always were, `/SYSTEM/SAVER/` and `/SYSTEM/RTS/`, so
+nothing moves and an older kernel still finds them. Each other user is a folder,
+`/SYSTEM/USERS/<name>/`, holding its own `SAVER` and `RTS`; deleting that folder deletes the
+user. `/SYSTEM/users.txt` holds the first user's name and who is playing. A game's save is fixed
+when it starts, so switching user can't send a save to the wrong folder.
+Not yet tried on the cart.
 
 ### Favourites
 
@@ -212,6 +232,7 @@ been tested yet.
 | `source/theme.h`, `theme_palette.h` | Theme colours (the palette is generated) and layout constants |
 | `source/themes.c` | The theme picker |
 | `source/home.c` | The home screen, for home themes |
+| `source/users.c` | Users: whose saves are used, the users screen and the keyboard |
 | `source/pictures.c` | Reading the card's library file |
 | `source/carousel.c` | The carousel, for carousel themes |
 | `art/`, `tools/` | Artwork PNGs, fonts, the themes, and the scripts that draw, preview and convert them |

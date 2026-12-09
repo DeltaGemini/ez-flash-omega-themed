@@ -877,7 +877,7 @@ void Make_recently_play_file(TCHAR* path,TCHAR* gamefilename)
 	}
 	dmaCopy(buf,&(p_recently_play[0]), 512);	//write first one
 		
-	res = f_open(&gfile,"Recently play.txt", FA_WRITE | FA_OPEN_ALWAYS);
+	res = f_open(&gfile,"/SYSTEM/SAVER/Recently play.txt", FA_WRITE | FA_OPEN_ALWAYS);   // the cart's, whoever plays
 	if(res == FR_OK)
 	{	
 		f_lseek(&gfile, 0x0000);
@@ -1761,6 +1761,7 @@ int main(void) {
 	{
 		DrawHZText12(gl_init_ok,0,2,20, gl_color_text,1);
 		DrawHZText12(gl_Loading,0,2,33, gl_color_text,1);
+		Users_init();     // who is playing (users.c)
 	}
 	VBlankIntrWait();	
 
@@ -2475,20 +2476,19 @@ home_launch:
 			}
 		}	
 				
-		f_mkdir("/SYSTEM"); res = f_mkdir("/SYSTEM/SAVER");
-		res=f_chdir("/SYSTEM/SAVER");
-		if(res != FR_OK){
-			error_num = 2;
-			Show_error_num(error_num);
-			goto re_showfile;;
-		}
-
-
+		f_mkdir("/SYSTEM"); f_mkdir("/SYSTEM/SAVER");   // the cart's: Recently played, save types
 		if(page_num==SD_list){	
 			if(MENU_line<2){//PSRAM DirectPSRAM or soft reset
 				Make_recently_play_file(currentpath,pfilename);	
 			}
 		}	
+
+		res = User_chdir("SAVER");      // the playing user's saves (users.c)
+		if(res != FR_OK){
+			error_num = 2;
+			Show_error_num(error_num);
+			goto re_showfile;;
+		}
 
 		if(Save_num==0)//auto
 		{

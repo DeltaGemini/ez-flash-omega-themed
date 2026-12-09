@@ -12,7 +12,8 @@
 //   list:      0x18000-0x1CE27  the selected game's 100x100 cover (Show_cover_panel)
 //   carousel:  0x16000-0x1ABC7  five 44x44 covers;  0x1AC00-0x1F707  the 160x60 logo
 //   home:      0x18000-0x1A007  a 64x64 cover;      0x1A100-0x1A427  a 20x20 cover
-//   0x1C000-0x1D8FF  theme picker's names (only while it is open; pictures are forgotten after)
+//   0x1C000-0x1D8FF  theme picker's names (only while it is open; pictures are forgotten after);
+//                    the users screen's list (only while it is open)
 //   0x1D900-0x1F8FF  home: the favourites' paths (32 x 256; read again whenever it opens)
 #define RC_INDEX     0x13000
 #define RC_GAMES     0x16000
@@ -154,6 +155,16 @@ void Show_carousel(u32 show_offset, u32 file_select, u32 full);
 #define HOME_HELP     6
 #define HOME_FILES    7   // the folder browser
 u32 Home_screen(char *path, u32 path_max, u32 *nor_index);
+
+// Users (users.c): each has their own saves and save states
+#define USER_NAME_MAX 12
+void Users_init(void);
+u32 Users_named(void);
+const char *User_name(void);
+FRESULT User_chdir(const char *sub);
+u32 Keyboard(const char *title, char *name, const char *own, u32 can_cancel);
+void Users_screen(void);
+void Users_name_first(void);
 
 // The SD list's own layout (with the cover panel) is for list themes only
 #define THEME_LIST (!THEME_CAROUSEL && !THEME_HOME)

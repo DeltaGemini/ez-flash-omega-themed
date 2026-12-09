@@ -201,3 +201,22 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   `fsync`, then `os.sync()`, and the library is checked after writing.- `tools/library_from_list.py` added: makes `library.pak` from `library.lst` alone, without
   covers, for when there's no computer to run `make_covers.py` on the card.
 
+## Users
+
+- `source/users.c` added: users, each with their own saves, save backups and save states. The
+  first user keeps `/SYSTEM/SAVER` and `/SYSTEM/RTS`; others are folders `/SYSTEM/USERS/<name>/`
+  with `SAVER` and `RTS`. `/SYSTEM/users.txt` holds `first=` and `active=`; a user whose folder
+  is gone falls back to the first. `User_chdir` makes the playing user's folder current. The
+  users screen (A plays as, SELECT renames, a last line for a new user) and an on-screen
+  keyboard (`Keyboard`) for names; names are checked for blanks, end spaces and clashes
+  (ignoring case). Its list borrows `pReadCache` at `RC_THEMES` while open.
+- `source/ezkernel.c`: `Users_init` after the card is mounted; a game's save is opened in
+  `User_chdir("SAVER")` instead of `/SYSTEM/SAVER`; Recently played is written to
+  `/SYSTEM/SAVER/Recently play.txt` by its full path, so it stays the cart's.
+- `source/GBApatch.c`: save states are opened in `User_chdir("RTS")`. Save types (`.mde`)
+  stay in `/SYSTEM/SAVER`.
+- `source/home.c`: Users is the SYSTEM row's first tile (its title says who is playing) and
+  opens the users screen; the playing user's name is at the header's left; the first user is
+  asked for a name the first time the home screen opens.
+- `tools/make_art.py`: a Users icon (two figures) first in `HOMEICONS` and `HOMEICONS2`;
+  `tools/png2h.py` and `tools/preview.py` know the sixth icon.

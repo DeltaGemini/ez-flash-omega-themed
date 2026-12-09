@@ -496,7 +496,7 @@ def pocket_splash():
 # --- the home screen (source/home.c) --------------------------------------------------------
 
 HOME_LABELS = ["NOR", "GBA", "GB/GBC", "NES", "SYSTEM"]
-SYSTEM_ICONS = ["recent", "themes", "settings", "help", "files"]
+SYSTEM_ICONS = ["users", "recent", "themes", "settings", "help", "files"]
 
 
 def home_colours():
@@ -554,7 +554,13 @@ def system_icon(kind, s):
     d = ImageDraw.Draw(im)
     col = FRAME1 if pocket() else PRIMARY
     c, w = s // 2, max(1, s // 12)
-    if kind == "recent":
+    if kind == "users":           # two people: one in front, one behind
+        back = FRAME2 if pocket() else FRAME1
+        d.ellipse((s * .5, s * .14, s * .78, s * .42), fill=back)
+        d.pieslice((s * .36, s * .46, s * .92, s * 1.02), 180, 360, fill=back)
+        d.ellipse((s * .2, s * .24, s * .52, s * .56), fill=col)
+        d.pieslice((s * .06, s * .58, s * .66, s * 1.18), 180, 360, fill=col)
+    elif kind == "recent":
         d.ellipse((s * .12, s * .12, s * .88, s * .88), outline=col, width=w + 1)
         d.line((c, c, c, s * .28), fill=col, width=w + 1)
         d.line((c, c, s * .7, c), fill=col, width=w + 1)

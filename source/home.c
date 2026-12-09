@@ -2,7 +2,8 @@
 //
 // Rows of covers, one under another: NOR (the games in the cart's flash), then the library's
 // rows (GBA, GB/GBC, NES: tools/make_covers.py puts every game on the card in one, so there
-// are no folders), then SYSTEM (Recently played, Themes, Settings, Help, Files). The selected
+// are no folders), then SYSTEM (Users, Recently played, Themes, Settings, Help, Files).
+// The playing user's name is at the left of the header (users.c). The selected
 // row is large, with the chosen game's title under it; the others are strips of small covers.
 // Rows run off the screen: the row above the selected one stays in view at the top.
 // Up/down change row, left/right move along it, L/R jump four, A picks, START opens
@@ -39,7 +40,7 @@
 #include "images/HOMEHEAD.h"     // 240x16 header
 #include "images/HOMELABELS.h"   // 36x14 each: NOR, GBA, GB/GBC, NES, SYSTEM, black on magenta
 #include "images/HOMELABELS2.h"  // 36x12 each: the same in the row's colour, for slim rows
-#include "images/HOMEICONS.h"    // 32x32 each: Recently played, Themes, Settings, Help, Files
+#include "images/HOMEICONS.h"    // 32x32 each: Users, Recently played, Themes, Settings, Help, Files
 #include "images/HOMEICONS2.h"   // 16x16 each: the same, small
 
 #if THEME_BG
@@ -107,9 +108,11 @@ typedef struct {
 	char text[8];
 } HROW;
 
-static const char *const sys_names[] = { "Recently played", "Themes", "Settings", "Help", "Files" };
-static const u8 sys_actions[] = { HOME_RECENT, HOME_THEMES, HOME_SETTINGS, HOME_HELP, HOME_FILES };
-#define SYS_ITEMS 5
+static const char *const sys_names[] = { "Users", "Recently played", "Themes", "Settings", "Help", "Files" };
+static const u8 sys_actions[] = { 0, HOME_RECENT, HOME_THEMES, HOME_SETTINGS, HOME_HELP, HOME_FILES };
+#define SYS_ITEMS 6
+#define SYS_USERS 0             // opened here (users.c), not handed back to ezkernel.c
+#define NAME_X    44            // the user's name in the header, clear of the theme's mark
 
 static HROW rows[10];
 static u32 n_rows;
@@ -258,6 +261,7 @@ static void Item_title(u32 r, u32 i, char *buf, u32 max)
 	if(rows[r].kind == ROW_NOR && i >= game_total_NOR) Clean_title(buf, max, Base_name(favs[i - game_total_NOR]));
 	else if(rows[r].kind == ROW_NOR) Clean_title(buf, max, (char*)pNorFS[i].filename);
 	else if(rows[r].kind == ROW_LIB) Library_string(lib_games[rows[r].first + i].title, buf, max);
+	else if(i == SYS_USERS) snprintf(buf, max, "Users: %s playing", User_name());
 	else { strncpy(buf, sys_names[i], max - 1); buf[max - 1] = 0; }
 }
 
@@ -434,7 +438,8 @@ static void Header(void)
 {
 	char msg[40], *p = msg;
 	HROW *row = &rows[sel_row];
-	ClearWithBG((u16*)gImage_HOMEHEAD, 90, 0, 150, 14, 1);
+	ClearWithBG((u16*)gImage_HOMEHEAD, NAME_X - 2, 0, 242 - NAME_X, 14, 1);
+	Text_to(User_name(), NAME_X, 1, SP_TEXT, 1);
 	if(row->kind == ROW_NOR) {
 		u32 used = gl_norOffset > NOR_SIZE ? NOR_SIZE : gl_norOffset;
 		p += sprintf(p, "%luM FREE  ", (NOR_SIZE - used) >> 20);
@@ -447,8 +452,10 @@ static void Header(void)
 // A message in the header, in place of the row's count (until the next move)
 static void Header_msg(const char *msg)
 {
-	ClearWithBG((u16*)gImage_HOMEHEAD, 90, 0, 150, 14, 1);
-	Text_to(msg, 238 - strlen(msg) * 6, 1, SP_HIGHLIGHT, 1);
+	u32 x = 238 - strlen(msg) * 6;
+	ClearWithBG((u16*)gImage_HOMEHEAD, NAME_X - 2, 0, 242 - NAME_X, 14, 1);
+	if(NAME_X + strlen(User_name()) * 6 + 6 <= x) Text_to(User_name(), NAME_X, 1, SP_TEXT, 1);
+	Text_to(msg, x, 1, SP_HIGHLIGHT, 1);
 }
 
 // SELECT: the selected game becomes a favourite, or stops being one
@@ -504,6 +511,7 @@ u32 Home_screen(char *path, u32 path_max, u32 *nor_index)
 #if THEME_BG
 	memcpy(bg_pal, gImage_HOMEBG_pal, sizeof bg_pal);
 #endif
+	if(!Users_named()) Users_name_first();
 	Read_favs();
 	Build_rows();
 	setRepeat(10, 3);
@@ -546,6 +554,12 @@ u32 Home_screen(char *path, u32 path_max, u32 *nor_index)
 		if(down & KEY_START) return HOME_RECENT;
 		if(down & KEY_SELECT) { Toggle_fav(); continue; }
 		if(!(down & KEY_A) || !row->count) continue;
+		if(row->kind == ROW_SYSTEM && sel_item[sel_row] == SYS_USERS) {
+			Users_screen();
+			setRepeat(10, 3);
+			Draw_all();
+			continue;
+		}
 		if(row->kind == ROW_SYSTEM) return sys_actions[sel_item[sel_row]];
 		if(row->kind == ROW_NOR && sel_item[sel_row] >= game_total_NOR) {
 			const char *fav = favs[sel_item[sel_row] - game_total_NOR];
