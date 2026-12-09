@@ -6,3 +6,4 @@ copy.bat
 preview/
 __pycache__/
 themes/
+*.zip
