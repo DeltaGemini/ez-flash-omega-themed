@@ -132,11 +132,19 @@ static const char *Base_name(const char *path)
 	return p ? p + 1 : path;
 }
 
+static u32 fav_error;            // FatFs's answer when the file couldn't be read, to show
+
 static void Read_favs(void)
 {
 	char line[FAV_PATH];
+	FRESULT res;
 	n_favs = 0;
-	if(f_open(&fav_file, FAVS_FILE, FA_READ) != FR_OK) return;
+	fav_error = 0;
+	res = f_open(&fav_file, FAVS_FILE, FA_READ);
+	if(res != FR_OK) {
+		if(res != FR_NO_FILE && res != FR_NO_PATH) fav_error = res;   // none yet is fine
+		return;
+	}
 	while(n_favs < MAX_FAVS && f_gets(line, sizeof line, &fav_file)) {
 		u32 n = strlen(line);
 		while(n && (line[n - 1] == '\n' || line[n - 1] == '\r' || line[n - 1] == ' ')) line[--n] = 0;
@@ -148,16 +156,34 @@ static void Read_favs(void)
 	f_close(&fav_file);
 }
 
-static u32 Save_favs(void)
+// Writes the file, then reads it back from the card and compares (the cart's sector writes
+// report no errors, so this is the only way to know it's there). 0 if all is well, else a
+// message for the header.
+static const char *Save_favs(void)
 {
-	u32 i, ok = 1;
+	static char msg[40];
+	char line[FAV_PATH];
+	u32 i, n;
+	FRESULT res;
 	f_mkdir("/SYSTEM");
 	f_mkdir("/SYSTEM/SAVER");
-	if(f_open(&fav_file, FAVS_FILE, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) return 0;
+	res = f_open(&fav_file, FAVS_FILE, FA_WRITE | FA_CREATE_ALWAYS);
+	if(res != FR_OK) { sprintf(msg, "NOT SAVED: OPEN ERROR %u", (unsigned)res); return msg; }
 	for(i = 0; i < n_favs; i++)
-		if(f_printf(&fav_file, "%s\n", favs[i]) < 0) ok = 0;
-	if(f_close(&fav_file) != FR_OK) ok = 0;
-	return ok;
+		if(f_printf(&fav_file, "%s\n", favs[i]) < 0) { f_close(&fav_file); return "NOT SAVED: WRITE ERROR"; }
+	res = f_close(&fav_file);
+	if(res != FR_OK) { sprintf(msg, "NOT SAVED: CLOSE ERROR %u", (unsigned)res); return msg; }
+
+	res = f_open(&fav_file, FAVS_FILE, FA_READ);
+	if(res != FR_OK) { sprintf(msg, "CHECK: OPEN ERROR %u", (unsigned)res); return msg; }
+	for(i = 0; f_gets(line, sizeof line, &fav_file); i++) {
+		n = strlen(line);
+		while(n && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
+		if(i >= n_favs || strcmp(line, favs[i])) break;
+	}
+	f_close(&fav_file);
+	if(i != n_favs) { sprintf(msg, "CHECK FAILED AT LINE %u", (unsigned)i + 1); return msg; }
+	return 0;
 }
 
 static s32 Fav_find(const char *path)
@@ -452,8 +478,8 @@ static void Toggle_fav(void)
 	}
 	else return;
 	if(k >= 0) Fav_remove(k);
-	msg = k >= 0 ? "FAVOURITE REMOVED" : "ADDED TO FAVOURITES";
-	if(!Save_favs()) msg = "FAVOURITES NOT SAVED";
+	msg = Save_favs();
+	if(!msg) msg = k >= 0 ? "FAVOURITE REMOVED" : "ADDED TO FAVOURITES";
 	Build_rows();
 	Draw_all();
 	Header_msg(msg);
@@ -482,6 +508,11 @@ u32 Home_screen(char *path, u32 path_max, u32 *nor_index)
 	Build_rows();
 	setRepeat(10, 3);
 	Draw_all();
+	if(fav_error) {
+		char msg[40];
+		sprintf(msg, "FAVOURITES: ERROR %u", (unsigned)fav_error);
+		Header_msg(msg);
+	}
 	while(1) {
 		VBlankIntrWait();
 #if THEME_BG && BG_PANS
