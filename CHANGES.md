@@ -241,3 +241,12 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   entries, one save's name lost, and about 40 saves' clusters shown as free in the allocation
   bitmap. Now a failed read makes the FatFs call fail (FatFs drops the sector rather than
   writing it back), so the kernel's own error messages appear instead.
+
+## README screenshots
+
+- `docs/screenshots/`: the home screen in the five themes whose art is ours, drawn by
+  `tools/preview.py` from a demo card of made-up games (`tools/make_demo_card.py`, covers drawn
+  by the script), so no real game's box art is in the repository.
+- `tools/preview.py`: `--nor "A.gba,B.gba"` sets the NOR row's games for `--home`.
+- README: screenshots, a quick start, the status of everything tried on the cart, and example
+  paths that aren't one computer's.

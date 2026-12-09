@@ -12,7 +12,8 @@ tools/make_covers.py) to see real covers there; without them the no-cover pictur
 For carousel themes, --carousel FOLDER (a ROM folder on the card, made by make_covers.py)
 draws the carousel with that folder's ROMs, logos and small covers.
 
-Usage: tools/preview.py [--art DIR --palette FILE --out DIR] [--carousel FOLDER] [cover.cov ...]
+Usage: tools/preview.py [--art DIR --palette FILE --out DIR] [--carousel FOLDER]
+                         [--home CARD [--nor "A.gba,B.gba"]] [cover.cov ...]
        (another theme: draw it with make_art.py --art/--header first)
 """
 import struct
@@ -37,6 +38,11 @@ PALETTE = _opt("--palette", ROOT / "source" / "theme_palette.h")
 OUT = _opt("--out", ROOT / "preview")
 CAROUSEL = _opt("--carousel", None)
 HOME = _opt("--home", None)       # a card's root: the home screen from its library.pak
+NOR = None                        # --nor "A.gba,B.gba": the NOR row's games (the PC can't read NOR)
+if "--nor" in sys.argv:
+    _i = sys.argv.index("--nor")
+    NOR = [n for n in sys.argv[_i + 1].split(",") if n]
+    del sys.argv[_i:_i + 2]
 
 
 def theme():
@@ -380,7 +386,7 @@ def main():
             shots[f"carousel{k}"] = carousel_screen(CAROUSEL, s)
     if HOME:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        nor = ["Golden Sun.gba", "Advance Wars.gba", "Metroid Fusion (U) [!].gba"]
+        nor = NOR or ["Golden Sun.gba", "Advance Wars.gba", "Metroid Fusion (U) [!].gba"]
         wide = Image.open(ART / "HOMEBG.png").width if (ART / "HOMEBG.png").exists() else 240
         for k, (r, i) in enumerate([(1, 6), (0, 0), (2, 3), (3, 1)]):
             shots[f"home{k}"] = home_screen(HOME, r, i, nor, (wide - 240) * k // 3)

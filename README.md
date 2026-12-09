@@ -7,14 +7,50 @@ SD card.
 It is a fork of the official EZ-Flash Omega kernel **K1.10**. It is **not** for the Omega
 Definitive Edition, which uses a different kernel.
 
+![The home screen: the GBA row selected, NOR above, GB/GBC and SYSTEM below](docs/screenshots/home-gba.png)
+
 ## Status
 
-- **Home screen:** rows of covers, NOR, GBA, GB/GBC and SYSTEM, instead of folders (tried on
-  the cart).
-- **Themes:** seven, picked on the GBA from the card's `THEMES` folder (all tried on the cart,
-  the 1.54 MB Pokemon Generations included).
-- **Covers** from the card's own box art, converted ahead of time (tried on the cart).
+Everything below has been tried on an EZ-Flash Omega.
+
+- **Home screen:** rows of covers, NOR, GBA, GB/GBC and SYSTEM, instead of folders.
+- **Favourites:** SELECT puts any GBA, GB or GBC game on the card into the NOR row.
+- **Users:** each with their own saves and save states, named on an on-screen keyboard.
+- **Themes:** seven, picked on the GBA from the card's `THEMES` folder.
+- **Covers** from the card's own box art, converted ahead of time on a computer.
+- **Safer SD card access:** a failed read or write is reported instead of being taken for good
+  data (K1.10 could write junk into the card's folders after one; see CHANGES.md).
 - Everything else is K1.10's: the game menu, save types, cheats, NOR writing, settings.
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![NOR row: games in NOR, then favourites](docs/screenshots/home-nor.png) | ![GB/GBC row](docs/screenshots/home-gbgbc.png) |
+| NOR row: the games in NOR, then favourites | GB/GBC row |
+| ![SYSTEM row: Users, Recently played, Themes, Settings, Help, Files](docs/screenshots/home-system.png) | ![Starship Panels Blue](docs/screenshots/theme-panels-blue.png) |
+| SYSTEM row | Starship Panels Blue |
+| ![Starship Bridge 1960s](docs/screenshots/theme-bridge-1960s.png) | ![Legend](docs/screenshots/theme-legend.png) |
+| Starship Bridge 1960s | Legend |
+| ![Pocket](docs/screenshots/theme-pocket.png) | |
+| Pocket | |
+
+The screens are drawn by `tools/preview.py` from each theme's own art, font and colours, as the
+kernel draws them (the GBA can't take screenshots); the games are made-up demo titles with
+made-up covers, standing in for your own. On the cart the playing user's name also shows at the
+header's left. The Zelda 40th Anniversary and Pokemon Generations themes aren't shown, as their
+backdrops aren't ours (below).
+
+## Quick start
+
+1. **Back up your SD card's `/SYSTEM` folder** (your saves are in `/SYSTEM/SAVER` and
+   `/SYSTEM/RTS`). This kernel keeps them where K1.10 does, but a copy costs nothing.
+2. Build the kernel and themes (below), or get the `.bin` files from someone who has.
+3. Run `tools/make_covers.py` on the card from a computer, so the home screen has its rows and
+   covers ([Covers](#covers)).
+4. Copy `ezkernel.bin` to the card's root and the theme `.bin` files to `THEMES/`.
+5. Hold **R** while switching the GBA on ([Installing](#installing-on-the-cart)). The first time
+   the home screen opens it asks for your name.
 
 ## Home screen
 
@@ -50,7 +86,8 @@ nothing moves and an older kernel still finds them. Each other user is a folder,
 `/SYSTEM/USERS/<name>/`, holding its own `SAVER` and `RTS`; deleting that folder deletes the
 user. `/SYSTEM/users.txt` holds the first user's name and who is playing. A game's save is fixed
 when it starts, so switching user can't send a save to the wrong folder.
-Tried on the cart: naming the first user (whose saves were all still found), making a new user and switching between them, and the keyboard. Renaming not yet tried.
+Tried on the cart: naming the first user (whose saves were all still found), making a new user,
+switching between users, renaming, and the keyboard.
 
 ### Favourites
 
@@ -101,6 +138,16 @@ python3 tools/preview.py    # mocks up the screens with sample lists: preview/sh
   no in-between colours appear around them.
 - Any PNG in `art/` can also be replaced with a hand-drawn one of the same size.
 
+The README's screenshots are drawn the same way, from a demo card of made-up games (after
+`./build.sh themes`, which leaves each theme's art in the build cache):
+
+```bash
+python3 tools/make_demo_card.py /tmp/demo && python3 tools/make_covers.py /tmp/demo
+B=~/.cache/starship-kernel-build/theme-legend/src
+python3 tools/preview.py --art $B/art --palette $B/source/theme_palette.h --out /tmp/legend \
+    --home /tmp/demo --nor "Sky Pirates.gba,Starfall Tactics.gba,Pixel Ranch.gbc"
+```
+
 Requires Pillow (`python-pillow`).
 
 ## Covers
@@ -112,7 +159,7 @@ and its name, without the "(USA, Europe)"-style tags, underneath.
 The kernel can't decode PNGs, so covers are converted ahead of time from the box art on the card:
 
 ```bash
-python3 tools/make_covers.py /run/media/daryl/boot      # add --dry-run to see what it would do
+python3 tools/make_covers.py /path/to/sdcard      # add --dry-run to see what it would do
 ```
 
 It writes one file for the whole card, `/media/omega/library.pak`, holding the home screen's
@@ -140,8 +187,8 @@ skipped and listed. To take art from another place, such as a frontend's media f
 computer, give `--art` with the ROM types it's for; those folders are tried after the card's:
 
 ```bash
-M=/mnt/GameDrive/RetroGaming/RetroArch/media
-python3 tools/make_covers.py /run/media/daryl/boot --art gba="$M/Game Boy Advance" \
+M=~/RetroArch/media      # a frontend's media folders, one per system
+python3 tools/make_covers.py /path/to/sdcard --art gba="$M/Game Boy Advance" \
     --art gb,gbc="$M/Game Boy Color" --art gb,gbc="$M/Game Boy"
 ```
 
@@ -194,7 +241,7 @@ Themes can also use the older layouts: `"list"` (the folder list with the cover 
 
 ```bash
 ./build.sh themes                                     # themes/<Theme name>.bin
-cp themes/*.bin /run/media/daryl/boot/THEMES/
+cp themes/*.bin /path/to/sdcard/THEMES/
 ```
 
 To add one, add an entry to `tools/themes.py` (colour roles, styles and layouts are described
