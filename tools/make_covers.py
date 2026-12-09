@@ -41,6 +41,7 @@ into media/omega/ folders (.cov, .cvs, .whl and per-folder pictures.pak), nothin
 Usage: tools/make_covers.py CARD_ROOT [--dry-run] [--force] [--remove-old]
 """
 import argparse
+import os
 import re
 import struct
 import sys
@@ -141,6 +142,28 @@ def encode(src: Path, size, keyed) -> bytes:
                 v -= 1  # a real magenta pixel: nudge it so it isn't see-through
         out += struct.pack("<H", v)
     return bytes(out)
+
+
+def library_ok(path):
+    """Whether path holds a whole library: its header, and as many bytes as its index
+    promises. A card pulled out before the computer finished writing can leave it empty."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(16)
+            size = os.fstat(f.fileno()).st_size
+    except OSError:
+        return False
+    if len(head) < 16 or head[:4] != b"RMLB" or struct.unpack_from("<H", head, 4)[0] != 2:
+        return False
+    pics, nrows, games = struct.unpack_from("<HHH", head, 6)
+    return size >= 16 + 24 * pics + 16 * nrows + 12 * games
+
+
+def write_synced(path, data):
+    with open(path, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def build_library(pictures, rows):
@@ -295,15 +318,20 @@ def main():
         return "|".join(notes)
 
     listing = "\n".join(f"{label}\t{p}\t{art_note(h)}" for label, gs in rows for h, p, _ in gs)
-    current = out.exists() and manifest.exists() and manifest.read_text(errors="replace") == listing
+    current = library_ok(out) and manifest.exists() and manifest.read_text(errors="replace") == listing
+    if out.exists() and not library_ok(out):
+        print(f"{out} is empty or cut short: making it again")
     made = False
     if a.force or not current:
         if not a.dry_run:
             out.parent.mkdir(parents=True, exist_ok=True)
             tmp = out.with_suffix(".tmp")
-            tmp.write_bytes(build_library(pictures, rows))
+            write_synced(tmp, build_library(pictures, rows))
             tmp.replace(out)
-            manifest.write_text(listing)
+            write_synced(manifest, listing.encode())
+            os.sync()                          # the rename too, before the card comes out
+            if not library_ok(out):
+                sys.exit(f"{out} didn't come out whole: is the card full?")
         made = True
 
     removed = 0

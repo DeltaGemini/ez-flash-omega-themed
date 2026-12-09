@@ -191,3 +191,11 @@ The Apache License 2.0 asks forks to say which files they changed. Starting poin
   `RC_FAVS` (0x1D900-0x1F8FF, after the theme picker's area; `source/ezkernel.h`), and read
   from the file again each time the home screen opens, as other screens use that buffer. The
   file is read and written with the kernel's `gfile`.
+
+## make_covers.py: an empty library is made again
+
+- `tools/make_covers.py`: a `library.pak` that is empty or shorter than its index promises no
+  longer counts as up to date, even when `library.lst` matches (a card taken out before the
+  computer finished writing left a 0-byte library and a whole list, so the home screen had only
+  the NOR and SYSTEM rows and the script kept saying "up to date"). Both files are written with
+  `fsync`, then `os.sync()`, and the library is checked after writing.

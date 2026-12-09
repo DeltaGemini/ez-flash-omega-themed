@@ -110,7 +110,9 @@ folders above:
 One file because finding files by name among hundreds of long names is slow on the GBA: the
 kernel opens it once and keeps its index, so a picture is a seek and a read. The format is
 described at the top of `make_covers.py`. Run it again after adding games or art; it only
-rewrites the file when something changed. It lists the ROMs it found no box art for.
+rewrites the file when something changed. It lists the ROMs it found no box art for. It checks the library it wrote is whole, and makes it again if
+it finds one that's empty or cut short (as a card pulled out too soon leaves it). Eject the card
+before taking it out.
 `--remove-old` deletes picture files earlier versions wrote. Folders named `media` are hidden
 from the GBA's browser.
 
